@@ -5,8 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
-#include <ctype.h>
-#include <sys/unistd.h>
+#include "hardware/i2c.h"
+
 
 //global variable - be careful when implementing code together
 int current_step = 0;
@@ -146,5 +146,76 @@ void dispenser_reverse_process(void) {
     //for loop to rotating total_steps counter clockwise
     for (int i = 0; i < total_steps; i++) {
         step(-1);
+    }
+}
+
+bool check_recalibration(char* last_log)
+{
+    if (strcmp(last_log, "boot") == 0)
+    {
+        printf("Status: boot\n");
+        return false;
+    }
+    else if (strstr(last_log, "round"))
+    {
+        int round;
+        if (sscanf(last_log, "round %d/8:", &round) == 1)
+        {
+            printf("Current round: round %d\n", round);
+            if (round == 8)
+            {
+                if (strstr(last_log, "pill dispensed"))
+                {
+                    printf("Status: the last pill has already dispensed\n");
+                    return false;
+                }
+                else if (strstr(last_log, "turning"))
+                {
+                    printf("Status: the last pill didn't dispense\n");
+                    return true;
+                }
+                else
+                {
+                    printf("Status: unknown\n");
+                    return false;
+                }
+            }
+            else
+            {
+                printf("Status: stop at round %d\n", round);
+                return true;
+            }
+        }
+        else
+        {
+            printf("Status: invalid log format\n");
+            return false;
+        }
+    }
+    else
+    {
+        printf("Status: unknown\n");
+        return false;
+    }
+}
+
+void recalibration_process(char* last_log)
+{
+    if (check_recalibration(last_log))
+    {
+        bool edge_detected = false;
+        int step_count = 0;
+        do {
+            step(-1);
+            edge_detected = detect_falling();
+            sleep_ms(SMALL_DEBOUNCE_TIME);
+            step_count++;
+        } while (!edge_detected && step_count < MAX_STEPS);
+
+
+        if (edge_detected)
+            printf("Falling edge is detected.\n");
+        else
+            printf("Error: Falling edge not detected within max steps.\n");
     }
 }
