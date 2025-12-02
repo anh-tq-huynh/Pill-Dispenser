@@ -6,6 +6,7 @@
 #define PIEZO 27
 
 static queue_t events;
+static uint32_t last_time = 0;
 int piezo_flag = 0;
 
 void(piezo_callback)(uint gpio, uint32_t event)
@@ -14,8 +15,13 @@ void(piezo_callback)(uint gpio, uint32_t event)
     {
         if ((event & GPIO_IRQ_EDGE_FALL) != 0)
         {
-            piezo_flag = 1;
-            queue_try_add(&events, &piezo_flag);
+            uint32_t now = time_us_32();
+            if (now - last_time >50000)
+            {
+                piezo_flag = 1;
+                queue_try_add(&events, &piezo_flag);
+                last_time = now;
+            }
         }
     }
 }
