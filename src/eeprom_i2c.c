@@ -46,7 +46,7 @@
 bool check_first_char (const uint8_t *array);
 bool check_null (const uint8_t *array, int payload_size);
 bool check_crc (const uint8_t *array, int payload_size);
-
+void convert_str_to_uint (const char *array_to_convert, uint8_t *converted_array, int payload_size);
 
 void reset_i2c (void)
 {
@@ -88,13 +88,13 @@ void i2c_setup (void)
 
 int i2c_write_byte(const uint8_t *src, int payload_size, int wr_mem_addr)
 {
-	uint8_t data_reg[size + 2];
+	uint8_t data_reg[payload_size + 2];
 	data_reg[0] = (uint8_t) (wr_mem_addr >> 8);
 	data_reg[1] = (uint8_t) (wr_mem_addr);
 
 	int index = 2;
 	int src_index = 0;
-	for (; index < size + 2; index ++)
+	for (; index < payload_size + 2; index ++)
 	{
 		data_reg[index] = src[src_index];
 		src_index++;
@@ -151,19 +151,19 @@ int update_addr (int mem_addr, int add_how_much)
 
 void encapsulate_i2c_frame (uint8_t *array, int payload_size)
 {
-	uint16_t crc = crc16((uint8_t *)array, size);
+	uint16_t crc = crc16((uint8_t *)array, payload_size);
 	uint8_t crc_high_byte = (uint8_t) (crc >>8);
 	uint8_t crc_low_byte = (uint8_t) crc;
 
-	array [size + 1] = crc_high_byte;
-	array [size + 2] = crc_low_byte;
+	array [payload_size + 1] = crc_high_byte;
+	array [payload_size + 2] = crc_low_byte;
 }
 
 bool check_read (const char *array, int payload_size)
 {
-	const bool array_not_empty = check_first_char(array);
-	const bool null_exist = check_null(array, payload_size);
-	const bool crc_is_valid = check_crc(array, payload_size);
+	const bool array_not_empty = check_first_char((uint8_t*)array);
+	const bool null_exist = check_null((uint8_t*)array, payload_size);
+	const bool crc_is_valid = check_crc((uint8_t*)array, payload_size);
 
 	return array_not_empty && null_exist && crc_is_valid;
 }
@@ -175,7 +175,7 @@ bool check_first_char (const uint8_t *array)
 
 bool check_null (const uint8_t *array, int payload_size)
 {
-	for (int i = 0; i < size; i++)
+	for (int i = 0; i < payload_size; i++)
 	{
 		if (array[i] == 0x00)
 		{
@@ -200,14 +200,16 @@ void print_entry (const uint8_t *array)
 
 bool read_an_entry (uint8_t *array, int rd_mem_addr)
 {
-	uint8_t temp_buffer[PAGE_SIZE];
-	i2c_read_byte(temp_buffer,PAGE_SIZE,rd_mem_addr);
-	int read_size = strlen(temp_buffer);
+	char temp_buffer[PAGE_SIZE];
+	i2c_read_byte((uint8_t*)temp_buffer,PAGE_SIZE,rd_mem_addr);
+
+	int read_size = (int) strlen(temp_buffer);
 	bool read_is_valid = check_read(temp_buffer, read_size);
+
 
 	if (read_is_valid)
 	{
-		strcpy(temp_buffer, array);
+		convert_str_to_uint(temp_buffer, array,read_size);
 		print_entry(array);
 
 	}
@@ -216,9 +218,7 @@ bool read_an_entry (uint8_t *array, int rd_mem_addr)
 
 int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until invalid address or full memory (rd_mem_addr == EEPROM_LIMIT)
 {
-	int start_memory = START_EEPROM;
 	bool read_is_valid = true;
-	uint8_t temp_buffer[PAGE_SIZE];
 
 	while (read_is_valid && rd_mem_addr < EEPROM_LIMIT)
 	{
@@ -234,21 +234,22 @@ int write_new_entry(const char *array, int write_size, int mem_addr)
 	return mem_addr; //Return next available memory
 }
 
-void convert_uint_to_str (const uint8_t *array_to_convert, char *converted_array, int paylaod_size)
+void convert_uint_to_str (const uint8_t *array_to_convert, char *converted_array, int payload_size)
 {
 	int i= 0;
-	while (i < paylaod_size, i++)
+	while (i < payload_size, i++)
 	{
 		converted_array[i] = (char) array_to_convert[i];
 	}
 	converted_array[i] = '\0';
 }
 
-void convert_str_to_uint (const char *array_to_convert, uint8_t converted_array, int paylaod_size)
+void convert_str_to_uint (const char *array_to_convert, uint8_t *converted_array, const int payload_size)
 {
 	int i = 0;
-	while (i < payload_size, i++)
+	while (i < payload_size)
 	{
 		converted_array[i] = (uint8_t) array_to_convert[i];
+		i++;
 	}
 }
