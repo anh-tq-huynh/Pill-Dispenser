@@ -1,6 +1,3 @@
-//
-// Created by Anh Huynh on 2.12.2025.
-//
 
 #include "eeprom_i2c.h"
 
@@ -18,10 +15,6 @@
 #define SLAVE_ADDR 0x50
 #define PAGE_SIZE 64
 
-/* write memory
- * read memory
- * handle read memory
- * */
 
 //Fix status report
 #define BOOT_STATUS "Boot"

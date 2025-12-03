@@ -1,6 +1,6 @@
 #include <stdio.h>
 #include "pico/stdlib.h"
-#include "calibrate.h"
+#include "src/calibrate.h"
 
 int main() {
 
