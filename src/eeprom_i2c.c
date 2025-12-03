@@ -135,11 +135,7 @@ uint16_t crc16(const uint8_t *data_p, size_t length) {
 int update_addr (int mem_addr, int add_how_much)
 {
 	int new_mem_addr = mem_addr + add_how_much;
-	if (new_mem_addr <= MAX_START)
-	{
-		return new_mem_addr;
-	}
-	return START_EEPROM;
+	return new_mem_addr;
 }
 
 void encapsulate_i2c_frame (uint8_t *array, int payload_size)
@@ -196,43 +192,56 @@ bool read_an_entry (uint8_t *array, int rd_mem_addr)
 	char temp_buffer[PAGE_SIZE];
 	i2c_read_byte((uint8_t*)temp_buffer,PAGE_SIZE,rd_mem_addr);
 
-	int read_size = (int) strlen(temp_buffer);
+	int read_size = (int) strlen(temp_buffer) +1;
 	bool read_is_valid = check_read(temp_buffer, read_size);
-
 
 	if (read_is_valid)
 	{
 		convert_str_to_uint(temp_buffer, array,read_size);
 		print_entry(array);
-
 	}
 	return read_is_valid;
 }
 
-int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until invalid address or full memory (rd_mem_addr == EEPROM_LIMIT)
+int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until invalid entry or full memory (rd_mem_addr == EEPROM_LIMIT)
 {
 	bool read_is_valid = true;
 
 	while (read_is_valid && rd_mem_addr < EEPROM_LIMIT)
 	{
-
-
+		read_is_valid = read_an_entry(array, rd_mem_addr);
+		update_addr(rd_mem_addr, PAGE_SIZE);
 	}
-	return rd_mem_addr; //return the latest memory being read
+	if (rd_mem_addr >= EEPROM_LIMIT)
+	{
+		rd_mem_addr = START_EEPROM;
+	}
+	return rd_mem_addr; //return the next available memory to read
 }
 
-int write_new_entry(const char *array, int write_size, int mem_addr)
+int write_new_entry(const char *array, int write_size, int wr_mem_addr)
 {
-	update_addr(mem_addr, PAGE_SIZE);
-	return mem_addr; //Return next available memory
+	uint8_t to_write[PAGE_SIZE];
+	int payload_size = (int) strlen(array) +1 ;
+	convert_str_to_uint(array, to_write, payload_size);
+	encapsulate_i2c_frame(to_write,payload_size);
+	i2c_write_byte(to_write,payload_size,wr_mem_addr);
+
+	update_addr(wr_mem_addr, PAGE_SIZE);
+	if (wr_mem_addr > MAX_START)
+	{
+		return START_EEPROM;
+	}
+	return wr_mem_addr; //Return next available memory
 }
 
 void convert_uint_to_str (const uint8_t *array_to_convert, char *converted_array, int payload_size)
 {
 	int i= 0;
-	while (i < payload_size, i++)
+	while (i < payload_size)
 	{
 		converted_array[i] = (char) array_to_convert[i];
+		i++;
 	}
 	converted_array[i] = '\0';
 }
