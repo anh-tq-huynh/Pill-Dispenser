@@ -24,7 +24,7 @@ add_compile_options(-Wall
 # Tell CMake where to find the executable source file
 add_executable(${PROJECT_NAME} 
     main.c
-    calibrate.c
+        src/calibrate.c
         iuart.c
 )
 
