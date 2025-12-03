@@ -27,7 +27,10 @@
 #define LOG_ENTRIES 32
 #define LOG_MAX_STR_LEN 61 //64-2CRC-1terminator
 
-
+typedef struct {
+    uint8_t state;
+    uint8_t position;
+} LogEntry;
 
 extern int current_step;
 extern int average_steps;
@@ -40,8 +43,8 @@ extern int previous_state;
 void calibration_process(void);
 void dispenser_process(void);
 void dispenser_reverse_process(void);
-bool check_recalibration(char* last_log);
-void recalibration_process(char* last_log);
+bool check_recalibration(LogEntry *log);
+void recalibration_process();
 
 
 #endif // CALIBRATE_H

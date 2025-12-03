@@ -149,73 +149,68 @@ void dispenser_reverse_process(void) {
     }
 }
 
-bool check_recalibration(char* last_log)
+
+
+void eeprom_read_log(LogEntry *log)
 {
-    if (strcmp(last_log, "boot") == 0)
+    log->state = eeprom_read_byte(LOG_START);
+    log->position = eeprom_read_byte(LOG_START + 1);
+}
+
+bool check_recalibration(LogEntry *log)
+{
+    if (log->state == 0)  // boot
     {
         printf("Status: boot\n");
         return false;
     }
-    else if (strstr(last_log, "round"))
+    if (log->state == 1)
     {
-        int round;
-        if (sscanf(last_log, "round %d/8:", &round) == 1)
+        printf("Current round: %d\n", log->position);
+
+        if (log->position == 8)
         {
-            printf("Current round: round %d\n", round);
-            if (round == 8)
+            if (log->state == 2) // pill dispensed
             {
-                if (strstr(last_log, "pill dispensed"))
-                {
-                    printf("Status: the last pill has already dispensed\n");
-                    return false;
-                }
-                else if (strstr(last_log, "turning"))
-                {
-                    printf("Status: the last pill didn't dispense\n");
-                    return true;
-                }
-                else
-                {
-                    printf("Status: unknown\n");
-                    return false;
-                }
+                printf("Status: last pill has already dispensed\n");
+                return false;
+            }
+            else if (log->state == 3) // turning but not dispensed
+            {
+                printf("Status: last pill didn't dispense\n");
+                return true;
             }
             else
             {
-                printf("Status: stop at round %d\n", round);
-                return true;
+                printf("Status: unknown\n");
+                return false;
             }
         }
         else
         {
-            printf("Status: invalid log format\n");
-            return false;
+            printf("Status: stop at round %d\n", log->position);
+            return true;
         }
     }
-    else
-    {
-        printf("Status: unknown\n");
-        return false;
-    }
+
+    printf("Status: unknown\n");
+    return false;
 }
 
-void recalibration_process(char* last_log)
+
+
+void recalibration_process()
 {
-    if (check_recalibration(last_log))
-    {
-        bool edge_detected = false;
-        int step_count = 0;
-        do {
-            step(-1);
-            edge_detected = detect_falling();
-            sleep_ms(SMALL_DEBOUNCE_TIME);
-            step_count++;
-        } while (!edge_detected && step_count < MAX_STEPS);
-
-
-        if (edge_detected)
-            printf("Falling edge is detected.\n");
-        else
-            printf("Error: Falling edge not detected within max steps.\n");
-    }
+    bool edge_detected = false;
+    int step_count = 0;
+    do {
+        step(-1);
+        edge_detected = detect_falling();
+        sleep_ms(SMALL_DEBOUNCE_TIME);
+        step_count++;
+    } while (!edge_detected && step_count < MAX_STEPS);
+    if (edge_detected)
+        printf("Falling edge is detected.\n");
+    else
+        printf("Error: Falling edge not detected within max steps.\n");
 }
