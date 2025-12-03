@@ -8,7 +8,7 @@
 #include <sys/unistd.h>
 #include <ctype.h>
 #include "pico/stdlib.h"
-#include "iuart.h"
+#include "iuart_lorawan.h"
 
 #define STRLEN 80
 #define BUFFER_SIZE 1024

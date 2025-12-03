@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include "hardware/i2c.h"
 
-#include "state_machine.h"
+#include "../state_machine.h"
 
 void run_pill_despenser_sm(pill_despenser_sm *smi){
     switch (smi->state) {
