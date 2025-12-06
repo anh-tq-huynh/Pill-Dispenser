@@ -1,7 +1,7 @@
 //
 // Created by baotr on 11/14/2025.
 //
-#include "../calibrate.h"
+#include "calibrate.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
@@ -150,12 +150,12 @@ void dispenser_reverse_process(void) {
 }
 
 
-
+/*
 void eeprom_read_log(LogEntry *log)
 {
     log->state = eeprom_read_byte(LOG_START);
     log->position = eeprom_read_byte(LOG_START + 1);
-}
+}*/
 
 bool check_recalibration(LogEntry *log)
 {
