@@ -7,6 +7,7 @@
 
 #include "hardware/gpio.h"
 #include "pico/time.h"
+#include "state_machine.c"
 
 #define SDA_PIN 14
 #define SCL_PIN 15
@@ -40,6 +41,7 @@ bool check_first_char (const uint8_t *array);
 bool check_null (const uint8_t *array, int payload_size);
 bool check_crc (const uint8_t *array, int payload_size);
 void convert_str_to_uint (const char *array_to_convert, uint8_t *converted_array, int payload_size);
+
 
 void reset_i2c (void)
 {
@@ -209,6 +211,7 @@ int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until inval
 
 	while (read_is_valid && rd_mem_addr < EEPROM_LIMIT)
 	{
+		i2c_read_byte(array, PAGE_SIZE,rd_mem_addr);
 		read_is_valid = read_an_entry(array, rd_mem_addr);
 		update_addr(rd_mem_addr, PAGE_SIZE);
 	}
@@ -225,6 +228,7 @@ int write_new_entry(const char *array, int write_size, int wr_mem_addr)
 	int payload_size = (int) strlen(array) +1 ;
 	convert_str_to_uint(array, to_write, payload_size);
 	encapsulate_i2c_frame(to_write,payload_size);
+	printf("To write %s\n", to_write);
 	i2c_write_byte(to_write,payload_size,wr_mem_addr);
 
 	update_addr(wr_mem_addr, PAGE_SIZE);
@@ -255,3 +259,5 @@ void convert_str_to_uint (const char *array_to_convert, uint8_t *converted_array
 		i++;
 	}
 }
+
+void check_latest_state_from_eeprom ()

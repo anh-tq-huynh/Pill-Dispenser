@@ -7,7 +7,7 @@
 #include <stdbool.h>
 #include "hardware/i2c.h"
 
-#include "../state_machine.h"
+#include "state_machine.h"
 
 void run_pill_despenser_sm(pill_despenser_sm *smi){
     switch (smi->state) {
@@ -16,7 +16,7 @@ void run_pill_despenser_sm(pill_despenser_sm *smi){
         //join LORAWAN
         //send LORAWAN "Boot"
         LogEntry log;
-        eeprom_read_log(&log); //Q thay function đọc của Q zô đây nha
+        //eeprom_read_log(&log); //Q thay function đọc của Q zô đây nha
         if (check_recalibration(&log))
         {
             //Send LoRaWAN: "power off during turning"
