@@ -43,6 +43,7 @@ bool check_first_char (const uint8_t *array);
 bool check_null (const uint8_t *array, int payload_size);
 bool check_crc (const uint8_t *array, int payload_size);
 void convert_str_to_uint (const char *array_to_convert, uint8_t *converted_array, int payload_size);
+int find_position (const char *array);
 
 
 void reset_i2c (void)
@@ -326,8 +327,8 @@ typedef enum {
 } pill_dispenser_st;*/
 void check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *state_array, int rd_mem_addr)
 {
-	read_all_entries((uint8_t *)state_array,rd_mem_addr);
-	char *cycles[] = {CYCLE_1_STATUS,CYCLE_2_STATUS,CYCLE_3_STATUS,CYCLE_4_STATUS,CYCLE_5_STATUS,CYCLE_6_STATUS,CYCLE_7_STATUS,CYCLE_8_STATUS};
+	rd_mem_addr = read_all_entries((uint8_t *)state_array,rd_mem_addr);
+
 
 	if (strcmp(state_array, BOOT_STATUS) == 0)
 	{
@@ -358,8 +359,34 @@ void check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *st
 
 	if (strcmp(state_array, OFF_WHEN_TURNING_STATUS) == 0)
 	{
+		//3 cases (Dispensed/Not dispensed/Turning)
+		char check_turning_data[PAGE_SIZE];
+		int check_addr = rd_mem_addr - PAGE_SIZE;
+		read_an_entry((uint8_t*) check_turning_data, check_addr);
 
+
+		if (strcmp(check_turning_data, TURNING_STATUS))
+		{
+			char cycle_info[PAGE_SIZE];
+			int cycle_check_addr = check_addr - PAGE_SIZE;
+			read_an_entry((uint8_t *)cycle_info, cycle_check_addr);
+
+			int position = find_position(cycle_info);
+
+		}
 		this_dispenser ->state = stCalibrating;
 	}
+}
 
+int find_position (const char *array)
+{
+	char *cycles[] = {CYCLE_1_STATUS,CYCLE_2_STATUS,CYCLE_3_STATUS,CYCLE_4_STATUS,CYCLE_5_STATUS,CYCLE_6_STATUS,CYCLE_7_STATUS,CYCLE_8_STATUS};
+	int size = 8;
+	for (int i = 0; i < size; i ++)
+	{
+		if (strcmp(array, cycles[i]))
+		{
+			return i + 1;
+		}
+	}
 }
