@@ -35,13 +35,13 @@ void led_init(const int led_pin)
 	gpio_set_dir(led_pin, GPIO_OUT);
 	gpio_init(SW0);
 	gpio_pull_up(SW0);
-	queue_init(&btn_events, sizeof(int), 10);
+	queue_init(&btn_events, sizeof(int), 1);
 	gpio_set_irq_enabled_with_callback(SW0,GPIO_IRQ_EDGE_FALL, true, btn_callback);
 }
 
 void wait_for_btn(void)
 {
-	int btn_pressed;
+	int btn_value;
 	while (queue_is_empty(&btn_events))
 	{
 		gpio_put(LED, true);
@@ -49,9 +49,10 @@ void wait_for_btn(void)
 		gpio_put(LED, false);
 		sleep_ms(500);
 	}
+
 	while (!queue_is_empty(&btn_events))
 	{
-		queue_try_remove(&btn_events, &btn_pressed);
+		queue_remove_blocking(&btn_events, &btn_value);
 	}
 }
 
@@ -153,6 +154,7 @@ void state_boot (pill_dispenser_sm *smi )
 	//join LORAWAN
 	//lora_join_network();
 	smi -> available_wr_mem = report_status(BOOT_STATUS,smi->available_wr_mem);
+	printf("Log position: %d\n", smi ->log.position);
 	smi -> state = stCheckRecalibration;
 
 }
@@ -186,20 +188,17 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     	case stRecalibrating:
     		printf("Re - Calibrating\n");
     		smi -> available_wr_mem = report_status(OFF_WHEN_TURNING_STATUS, smi -> available_wr_mem);
-    		recalibration_process();
+    		average_steps = 4096;
+    		recalibration_process(smi);
     		smi -> state = stDispensing;
-    	case stCalibrating: //đoạn này có nên tính tới trường hợp calibrate fail thì quay lại stWaitForCalirationButton ko?
+    		break;
+    	case stCalibrating:
 			printf("Calibrating\n");
     		smi ->available_wr_mem = report_status(START_STATUS, smi -> available_wr_mem);
     		calibration_process();
     		printf("Finished calibrating\n");
     		smi ->available_wr_mem = report_status(DONE_STATUS, smi ->available_wr_mem);
     		smi -> state = stWaitForStartButton;
-    		/*Update EEPROM: "calibrating".
-			//Send LoRaWAN: "calibrating".
-			calibration_process();
-			//Update EEPROM: "calibration done".
-			smi->state = stWaitForStartButton;*/
     		break;
     	case stWaitForStartButton:
 			printf("\nWaiting to dispense, press SW0 to continue\n");
@@ -211,16 +210,19 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     		}
     		while (!queue_is_empty(&btn_events))
     		{
-    			queue_try_remove(&btn_events, &btn_pressed);
+    			queue_remove_blocking(&btn_events, &btn_pressed);
     		}
     		smi -> state = stDispensing;
     		break;
     	case stDispensing:
-    		for (int i = 0; i < 7; i++)
+    		for (int i = smi->log.position ; i < 8; i++)
     		{
-    			char *cycles[] = {CYCLE_2_STATUS,CYCLE_3_STATUS,CYCLE_4_STATUS,CYCLE_5_STATUS,CYCLE_6_STATUS,CYCLE_7_STATUS,CYCLE_8_STATUS};
-				smi -> available_wr_mem = report_status(cycles[i], smi ->available_wr_mem);
+    			printf("From %d/8 turning to next slot\n",i);
+    			char *cycles[] = {CYCLE_1_STATUS,CYCLE_2_STATUS,CYCLE_3_STATUS,CYCLE_4_STATUS,CYCLE_5_STATUS,CYCLE_6_STATUS,CYCLE_7_STATUS,CYCLE_8_STATUS};
+				smi -> available_wr_mem = report_status(cycles[i -1], smi ->available_wr_mem);
     			smi ->available_wr_mem = report_status(TURNING_STATUS, smi ->available_wr_mem);
+    			smi -> log.state = 1;
+    			smi -> log.position = i;
     			//Update EEPROM: "round {i}/7 motor is turning".
     			//Send LoRaWAN: "round {i}/7 motor is turning".
     			dispenser_process();
@@ -240,18 +242,22 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     			}
     			else
     			{
-    				printf("No pill detected\n");
+
     				blink_5_times();
     				smi ->available_wr_mem = report_status(NOT_DISPENSED_STATUS, smi ->available_wr_mem);
+    				printf("No pill detected\n");
     				//Update EEPROM: "round {current_round}/7 pill not dispensed".
     				//Send LoRaWAN: "round {current_round}/7 pill not dispensed".
     				//Increment current_round in EEPROM.
     			}
     		}
+
     		smi->state = stFinishedDispensing;
     		break;
     	case stFinishedDispensing:
+    		printf("Finished the dispensing process, clear memory and restart the program\n");
     		smi ->available_wr_mem = report_status(FINISHED_STATUS, smi ->available_wr_mem);
+			clear_all_memory();
     		smi ->state = stBoot;
     		break;
     		/*//Update EEPROM: "done dispensed process".

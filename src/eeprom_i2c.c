@@ -301,6 +301,7 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 	{
 		this_dispenser ->state = stWaitForCalibrationButton;
 		this_dispenser ->log.state = 0;
+
 		return rd_mem_addr + PAGE_SIZE;
 	}
 
@@ -308,6 +309,7 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 	{
 		this_dispenser ->state = stWaitForCalibrationButton;
 		this_dispenser ->log.state = 0;
+		this_dispenser ->log.position = 1;
 		return rd_mem_addr + PAGE_SIZE;
 	}
 
@@ -316,6 +318,7 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 		//printf("Start calibrating\n");
 		this_dispenser ->state = stWaitForCalibrationButton;
 		this_dispenser ->log.state = 0;
+		this_dispenser ->log.position = 1;
 		return rd_mem_addr + PAGE_SIZE;
 	}
 
@@ -323,6 +326,7 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 	{
 		this_dispenser ->state = stWaitForStartButton;
 		this_dispenser ->log.state = 0;
+		this_dispenser ->log.position = 1;
 		return rd_mem_addr + PAGE_SIZE;
 	}
 	if (strcmp(state_array, DISPENSE_WAIT_STATUS) == 0)
@@ -330,6 +334,7 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 		//printf("Waiting to dispense\n");
 		this_dispenser ->state = stWaitForStartButton;
 		this_dispenser ->log.state = 0;
+		this_dispenser ->log.position = 1;
 		return rd_mem_addr + PAGE_SIZE;
 	}
 
@@ -367,6 +372,11 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 		this_dispenser ->log.state = 1;
 		this_dispenser ->log.position = position;
 		this_dispenser -> log.pill_dispensed = false;
+		return rd_mem_addr + PAGE_SIZE;
+	}
+	if (strcmp(state_array,FINISHED_STATUS) == 0)
+	{
+		this_dispenser -> state = stBoot;
 		return rd_mem_addr + PAGE_SIZE;
 	}
 	return -1;

@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdbool.h>
 #include "hardware/i2c.h"
+#include "state_machine.h"
 
 
 //global variable - be careful when implementing code together
@@ -174,15 +175,9 @@ void eeprom_read_log(LogEntry *log)
 */
 
 
-
-
-
-void recalibration_process(LogEntry *log)
+void recalibration_process(pill_dispenser_sm *smi)
 {
-    if (log == NULL) {
-        printf("Error: Log is NULL\n");
-        return;
-    }
+
     bool edge_detected = false;
     int step_count = 0;
     do {
@@ -196,13 +191,13 @@ void recalibration_process(LogEntry *log)
         printf("Falling edge is detected.\n");
         printf("Now return to the position before power off.\n");
         int turn_back_rounds;
-        if (log->pill_dispensed)
+        if (smi -> log.pill_dispensed)
         {
-            turn_back_rounds = log->position;
+            turn_back_rounds = smi -> log.position;
         }
         else
         {
-            turn_back_rounds = log->position - 1;
+            turn_back_rounds = smi -> log.position - 1;
         }
         for (int i = 0; i < turn_back_rounds; i++)
         {
