@@ -26,7 +26,22 @@ const int sequences[SEQUENCES_AMOUNT][PIN_AMOUNT] = {
     {1,0,0,1}
 };
 
+void stepper_motor_init(void)
+{
+	gpio_init(A_PIN);
+	gpio_init(B_PIN);
+	gpio_init(C_PIN);
+	gpio_init(D_PIN);
+	gpio_set_dir(A_PIN, GPIO_OUT);
+	gpio_set_dir(B_PIN, GPIO_OUT);
+	gpio_set_dir(C_PIN, GPIO_OUT);
+	gpio_set_dir(D_PIN, GPIO_OUT);
 
+	// Initialize opto sensor
+	gpio_init(OPTO);
+	gpio_set_dir(OPTO, GPIO_IN);
+	gpio_pull_up(OPTO);
+}
 //moving the motor
 void set_coils(int step) {
     for (int i = 0; i < PIN_AMOUNT; i++) {
@@ -149,61 +164,25 @@ void dispenser_reverse_process(void) {
     }
 }
 
-
 /*
 void eeprom_read_log(LogEntry *log)
 {
     log->state = eeprom_read_byte(LOG_START);
     log->position = eeprom_read_byte(LOG_START + 1);
-}*/
-
-bool check_recalibration(LogEntry *log)
-{
-	/* 0 - boot
-	 * 1 -
-	 **/
-    if (log->state == 0)  // boot
-    {
-        printf("Status: boot\n");
-        return false;
-    }
-    if (log->state == 1)
-    {
-        printf("Current round: %d\n", log->position);
-
-        if (log->position == 8)
-        {
-            if (log->state == 2) // pill dispensed
-            {
-                printf("Status: last pill has already dispensed\n");
-                return false;
-            }
-            else if (log->state == 3) // turning but not dispensed
-            {
-                printf("Status: last pill didn't dispense\n");
-                return true;
-            }
-            else
-            {
-                printf("Status: unknown\n");
-                return false;
-            }
-        }
-        else
-        {
-            printf("Status: stop at round %d\n", log->position);
-            return true;
-        }
-    }
-
-    printf("Status: unknown\n");
-    return false;
+    log->position = eeprom_read_byte(LOG_START + 1);
 }
+*/
 
 
 
-void recalibration_process()
+
+
+void recalibration_process(LogEntry *log)
 {
+    if (log == NULL) {
+        printf("Error: Log is NULL\n");
+        return;
+    }
     bool edge_detected = false;
     int step_count = 0;
     do {
@@ -213,7 +192,27 @@ void recalibration_process()
         step_count++;
     } while (!edge_detected && step_count < MAX_STEPS);
     if (edge_detected)
+    {
         printf("Falling edge is detected.\n");
+        printf("Now return to the position before power off.\n");
+        int turn_back_rounds;
+        if (log->pill_dispensed)
+        {
+            turn_back_rounds = log->position;
+        }
+        else
+        {
+            turn_back_rounds = log->position - 1;
+        }
+        for (int i = 0; i < turn_back_rounds; i++)
+        {
+            dispenser_process();
+        }
+        printf("Finish recalibrating!.\n");
+    }
     else
+    {
         printf("Error: Falling edge not detected within max steps.\n");
+    }
+
 }

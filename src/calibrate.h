@@ -33,6 +33,8 @@ typedef struct {
 	bool pill_dispensed;
 } LogEntry;
 
+
+
 extern int current_step;
 extern int average_steps;
 extern bool calibrated;
@@ -44,8 +46,8 @@ extern int previous_state;
 void calibration_process(void);
 void dispenser_process(void);
 void dispenser_reverse_process(void);
-bool check_recalibration(LogEntry *log);
 void recalibration_process();
+void stepper_motor_init (void);
 
 
 #endif // CALIBRATE_H

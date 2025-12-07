@@ -8,8 +8,9 @@
 #include "hardware/i2c.h"
 
 #define EEPROM_LIMIT 4096 //max 64 pages
-#define MAX_START 1984
+#define MAX_START 4032
 #define START_EEPROM 0
+#define PAGE_SIZE 64
 #include "state_machine.h"
 
 typedef enum operation_state
@@ -49,6 +50,7 @@ typedef struct machine_state
 #define CYCLE_5_STATUS "5/8"
 #define CYCLE_6_STATUS "6/8"
 #define CYCLE_7_STATUS "7/8"
+#define CYCLE_8_STATUS "8/8"
 #define TURNING_STATUS "Turning"
 #define DISPENSED_STATUS "Dispensed"
 #define NOT_DISPENSED_STATUS "Not dispensed"
@@ -62,6 +64,7 @@ int read_all_entries(uint8_t *array, int rd_mem_addr);
 int write_new_entry(const char *array, int write_size, int wr_mem_addr);
 int i2c_write_byte(const uint8_t *src, int payload_size, int wr_mem_addr);
 int i2c_read_byte(uint8_t *dest, int read_size, int rd_mem_addr);
-void check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *state_array, int rd_mem_addr);
+int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *state_array, int rd_mem_addr);
+void clear_all_memory (void);
 
 #endif //PILL_DISPENSER_EEPROM_H

@@ -7,36 +7,14 @@
 
 #include "hardware/gpio.h"
 #include "pico/time.h"
-#include "state_machine.c"
+#include "state_machine.h"
 
 #define SDA_PIN 14
 #define SCL_PIN 15
 #define I2C_NR i2c1
 #define BAUDRATE 100000
 #define SLAVE_ADDR 0x50
-#define PAGE_SIZE 64
-
-
-//Fix status report
-#define BOOT_STATUS "Boot"
-#define START_STATUS "Start calibrating"
-#define DONE_STATUS "Done calibrating"
-#define WAIT_STATUS "Waiting for calibration"
-#define DISPENSE_WAIT_STATUS "Wating to dispense"
-#define DISPENSING_STATUS "Dispensing"
-#define CYCLE_1_STATUS "1/8"
-#define CYCLE_2_STATUS "2/8"
-#define CYCLE_3_STATUS "3/8"
-#define CYCLE_4_STATUS "4/8"
-#define CYCLE_5_STATUS "5/8"
-#define CYCLE_6_STATUS "6/8"
-#define CYCLE_7_STATUS "7/8"
-#define CYCLE_8_STATUS "8/8"
-#define TURNING_STATUS "Turning"
-#define DISPENSED_STATUS "Dispensed"
-#define NOT_DISPENSED_STATUS "Not dispensed"
-#define EMPTY_STATUS "The pill slot was empty"
-#define OFF_WHEN_TURNING_STATUS "Power off when turning"
+#define ERASE_SIZE 1
 
 //Functions
 bool check_first_char (const uint8_t *array);
@@ -44,6 +22,9 @@ bool check_null (const uint8_t *array, int payload_size);
 bool check_crc (const uint8_t *array, int payload_size);
 void convert_str_to_uint (const char *array_to_convert, uint8_t *converted_array, int payload_size);
 int find_position (const char *array);
+int get_position_x_page_ahead_from_eeprom( int current_rd_addr,  int page_ahead);
+void update_state_after_dispense_check (pill_dispenser_sm *this_dispenser, const char *dispense_status, int current_mem_addr);
+int erase_memory (void);
 
 
 void reset_i2c (void)
@@ -160,12 +141,8 @@ void encapsulate_i2c_frame (uint8_t *array, int payload_size)
 
 bool check_read (const char *array, int payload_size)
 {
-	printf("Array to check: %s [", array);
-	for (int i = 0; i < payload_size; i++)
-	{
-		printf("%u ", array[i]);
-	}
-	printf("\n]");
+	//printf("Array to check: %s \n", array);
+
 	const bool array_not_empty = check_first_char((uint8_t*)array);
 	const bool null_exist = check_null((uint8_t*)array, payload_size);
 	const bool crc_is_valid = check_crc((uint8_t*)array, payload_size);
@@ -213,21 +190,16 @@ bool read_an_entry (uint8_t *array, int rd_mem_addr)
 	i2c_read_byte((uint8_t*)temp_buffer,PAGE_SIZE,rd_mem_addr);
 
 	int read_size = (int) strlen(temp_buffer) + 3;
+
 	//temp_buffer[strlen(temp_buffer)] = '\0';
-	printf("Memory %d: [", rd_mem_addr);
+	/*printf("Memory %d: [", rd_mem_addr);
 
 	for (int i = 0; i < read_size; i++)
 	{
-		printf("%u ",temp_buffer[i]);
+		printf("%c ",temp_buffer[i]);
 	}
-	printf("]\n");
+	printf("]\n");*/
 	bool read_is_valid = check_read(temp_buffer, read_size);
-
-	if (read_is_valid)
-	{
-		convert_str_to_uint(temp_buffer, array,read_size);
-		print_entry(array);
-	}
 	return read_is_valid;
 }
 
@@ -242,7 +214,8 @@ int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until inval
 		read_is_valid = read_an_entry(temp_buffer, rd_mem_addr);
 		if (read_is_valid)
 		{
-			strcpy(array, temp_buffer);
+			printf("Memory %d: %s\n", rd_mem_addr, temp_buffer);
+			strcpy((char*) array, (char*) temp_buffer);
 			rd_mem_addr = update_addr(rd_mem_addr, PAGE_SIZE);
 		}
 	} //at this point rd_mem_addr stores the next empty memory slot
@@ -251,12 +224,19 @@ int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until inval
 	{
 		rd_mem_addr = EEPROM_LIMIT;
 	}
-	else
+
+	else if (rd_mem_addr != START_EEPROM)
 	{
 		rd_mem_addr -= PAGE_SIZE;
 	}
+
+	//As the latest state is always "Boot" from the start of the program, we check the value right before it
+	//i2c_read_byte(array, PAGE_SIZE,rd_mem_addr - PAGE_SIZE);
 	printf("Stop reading at %d\n", rd_mem_addr);
-	printf("Current state %s\n", temp_buffer);
+	if (array != NULL)
+	{
+		printf("\nLast state: %s\n", (char* )array);
+	}
 	return rd_mem_addr;
 }
 
@@ -267,19 +247,27 @@ int write_new_entry(const char *array, int write_size, int wr_mem_addr)
 	convert_str_to_uint(array, to_write, payload_size +1);
 	encapsulate_i2c_frame(to_write,payload_size);
 	//printf("To write %s\n", to_write);
-	printf("To write to Memory %d: [", wr_mem_addr);
+	/*printf("To write to Memory %d: [", wr_mem_addr);
 	for (int i = 0; i < payload_size+3; i++)
 	{
-		printf("%u ",to_write[i]);
+		printf("%c ",to_write[i]);
 	}
-	printf("]\n");
-	i2c_write_byte(to_write,payload_size +3,wr_mem_addr);
+	printf("]\n");*/
 
-	update_addr(wr_mem_addr, PAGE_SIZE);
-	if (wr_mem_addr > MAX_START)
+	if (wr_mem_addr <= MAX_START)
 	{
-		return START_EEPROM;
+		i2c_write_byte(to_write,payload_size +3,wr_mem_addr);
+		wr_mem_addr = update_addr(wr_mem_addr, PAGE_SIZE);
 	}
+
+	else
+	{
+		printf("Erasing memory\n");
+		wr_mem_addr = erase_memory();
+		i2c_write_byte(to_write,payload_size +3,wr_mem_addr);
+		wr_mem_addr = update_addr(wr_mem_addr, PAGE_SIZE);
+	}
+	//printf("Next write memory %d\n", wr_mem_addr);
 	return wr_mem_addr; //Return next available memory
 }
 
@@ -304,89 +292,156 @@ void convert_str_to_uint (const char *array_to_convert, uint8_t *converted_array
 	}
 }
 
-/*typedef struct pill_dispenser_sm {
-	pill_dispenser_st state;
-	LogEntry log;
-	LogEntry - states:
-	0 - Not dispensing (boot, wait for button, 1st calibration etc)
-	1 - Dispensing
-		position: 1,2,3,4,5,6,7,8
-		pill_dispensed: true, false
-
-} pill_dispenser_sm;
-
-
-
-typedef enum {
-	stBoot,
-	stWaitForCalibrationButton,
-	stCalibrating,
-	stWaitForStartButton,
-	stDispensing,
-	stFinishedDispensing,
-} pill_dispenser_st;*/
-void check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *state_array, int rd_mem_addr)
+int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *state_array, int rd_mem_addr)
 {
 	rd_mem_addr = read_all_entries((uint8_t *)state_array,rd_mem_addr);
-
+	//printf("Array :%s\n", state_array);
 
 	if (strcmp(state_array, BOOT_STATUS) == 0)
 	{
-		printf("Booting\n");
 		this_dispenser ->state = stWaitForCalibrationButton;
 		this_dispenser ->log.state = 0;
+		return rd_mem_addr + PAGE_SIZE;
 	}
 
 	if (strcmp(state_array,WAIT_STATUS) == 0)
 	{
-		printf("Waiting for calib button\n");
 		this_dispenser ->state = stWaitForCalibrationButton;
 		this_dispenser ->log.state = 0;
+		return rd_mem_addr + PAGE_SIZE;
 	}
 
 	if (strcmp(state_array,START_STATUS) == 0)
 	{
-		printf("Start calibrating\n");
-		this_dispenser ->state = stCalibrating;
+		//printf("Start calibrating\n");
+		this_dispenser ->state = stWaitForCalibrationButton;
 		this_dispenser ->log.state = 0;
+		return rd_mem_addr + PAGE_SIZE;
+	}
+
+	if (strcmp (state_array, DONE_STATUS) == 0)
+	{
+		this_dispenser ->state = stWaitForStartButton;
+		this_dispenser ->log.state = 0;
+		return rd_mem_addr + PAGE_SIZE;
 	}
 	if (strcmp(state_array, DISPENSE_WAIT_STATUS) == 0)
 	{
-		printf("Waiting to dispense\n");
+		//printf("Waiting to dispense\n");
 		this_dispenser ->state = stWaitForStartButton;
 		this_dispenser ->log.state = 0;
+		return rd_mem_addr + PAGE_SIZE;
 	}
 
 	if (strcmp(state_array, OFF_WHEN_TURNING_STATUS) == 0)
 	{
-		//3 cases (Dispensed/Not dispensed/Turning)
-		char check_turning_data[PAGE_SIZE];
+		//2 cases (Dispensed/Not dispensed/Turning)
+		char turning_data[PAGE_SIZE];
 		int check_addr = rd_mem_addr - PAGE_SIZE;
-		read_an_entry((uint8_t*) check_turning_data, check_addr);
 
+		read_an_entry((uint8_t*) turning_data, check_addr);
+		//printf("Read: %s", turning_data);
 
-		if (strcmp(check_turning_data, TURNING_STATUS))
+		if (strcmp(turning_data, TURNING_STATUS) == 0)
 		{
-			char cycle_info[PAGE_SIZE];
-			int cycle_check_addr = check_addr - PAGE_SIZE;
-			read_an_entry((uint8_t *)cycle_info, cycle_check_addr);
-
-			int position = find_position(cycle_info);
-
+			int position = get_position_x_page_ahead_from_eeprom(check_addr, 1);
+			this_dispenser ->log.state = 1;
+			this_dispenser ->log.position = position;
+			this_dispenser -> log.pill_dispensed = false;
+		}
+		if (strcmp(turning_data, NOT_DISPENSED_STATUS) == 0|| strcmp(turning_data, DISPENSED_STATUS) == 0 )
+		{
+			update_state_after_dispense_check(this_dispenser,turning_data,check_addr);
 		}
 		this_dispenser ->state = stCalibrating;
+		return rd_mem_addr + PAGE_SIZE;
 	}
+	if (strcmp(state_array, DISPENSED_STATUS) == 0 || strcmp(state_array, NOT_DISPENSED_STATUS) == 0)
+	{
+		update_state_after_dispense_check(this_dispenser,state_array,rd_mem_addr);
+		return rd_mem_addr + PAGE_SIZE;
+	}
+	if (strcmp(state_array, TURNING_STATUS) == 0)
+	{
+		int position = get_position_x_page_ahead_from_eeprom(rd_mem_addr, 1);
+		this_dispenser ->log.state = 1;
+		this_dispenser ->log.position = position;
+		this_dispenser -> log.pill_dispensed = false;
+		return rd_mem_addr + PAGE_SIZE;
+	}
+	return -1;
+}
+
+void update_state_after_dispense_check (pill_dispenser_sm *this_dispenser, const char *dispense_status, const int current_mem_addr)
+{
+	int position = get_position_x_page_ahead_from_eeprom(current_mem_addr, 2);
+	this_dispenser ->log.state = 1;
+	this_dispenser ->log.position = position;
+	this_dispenser -> log.pill_dispensed = (strcmp(dispense_status, DISPENSED_STATUS) == 0) ? true : false;
+}
+
+int get_position_x_page_ahead_from_eeprom(const int current_rd_addr, const int page_ahead)
+{
+	char cycle_info[PAGE_SIZE];
+	int cycle_check_addr = current_rd_addr - PAGE_SIZE * page_ahead;
+	i2c_read_byte((uint8_t *)cycle_info, PAGE_SIZE, cycle_check_addr);
+	printf("Position is read at memory %d: %s", cycle_check_addr, cycle_info);
+	printf("Position: %s\n", cycle_info);
+
+	int position = find_position(cycle_info);
+	printf("Position in number: %d\n", position);
+	return position;
 }
 
 int find_position (const char *array)
 {
-	char *cycles[] = {CYCLE_1_STATUS,CYCLE_2_STATUS,CYCLE_3_STATUS,CYCLE_4_STATUS,CYCLE_5_STATUS,CYCLE_6_STATUS,CYCLE_7_STATUS,CYCLE_8_STATUS};
+
 	int size = 8;
 	for (int i = 0; i < size; i ++)
 	{
-		if (strcmp(array, cycles[i]))
+		char *cycles[] = {CYCLE_1_STATUS,CYCLE_2_STATUS,CYCLE_3_STATUS,CYCLE_4_STATUS,CYCLE_5_STATUS,CYCLE_6_STATUS,CYCLE_7_STATUS,CYCLE_8_STATUS};
+		if (strcmp(array, cycles[i]) == 0)
 		{
+
 			return i + 1;
 		}
+	}
+	return 0;
+}
+
+int erase_memory (void)
+{
+	printf("Clearing memory\n");
+	//Save the last 256 bytes (4 latest states) and overwrite values into the beginning of memory
+	int number_of_states_to_save = 4;
+	int rd_state_mem_addr = EEPROM_LIMIT - PAGE_SIZE * number_of_states_to_save;
+	int wr_state_mem_addr = START_EEPROM;
+
+	for (int i = 0; i < number_of_states_to_save; i++)
+	{
+		char state[PAGE_SIZE];
+		read_an_entry((uint8_t*)state,rd_state_mem_addr);
+		rd_state_mem_addr += PAGE_SIZE;
+		wr_state_mem_addr = write_new_entry(state, PAGE_SIZE, wr_state_mem_addr);
+	}
+
+	uint8_t clear[ERASE_SIZE] = {0XFF};
+	int wr_mem = wr_state_mem_addr;
+	for (uint16_t addr = 0; addr <= EEPROM_LIMIT; addr += PAGE_SIZE)
+	{
+		i2c_write_byte(clear, ERASE_SIZE, wr_mem);
+		wr_mem += PAGE_SIZE;
+	}
+	return wr_state_mem_addr ;
+}
+
+void clear_all_memory (void)
+{
+	uint8_t clear[ERASE_SIZE] = {0XFF};
+	int wr_mem = START_EEPROM;
+	for (uint16_t addr = 0; addr <= EEPROM_LIMIT; addr += PAGE_SIZE)
+	{
+		i2c_write_byte(clear, ERASE_SIZE, wr_mem);
+		wr_mem += PAGE_SIZE;
 	}
 }

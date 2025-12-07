@@ -4,9 +4,10 @@
 #include "pico/util/queue.h"
 #include "hardware/gpio.h"
 #define PIEZO 27
+#include "piezo_sensor.h"
 
-static queue_t events;
-static uint32_t last_time = 0;
+queue_t events;
+uint32_t last_time = 0;
 int piezo_flag = 0;
 
 void(piezo_callback)(uint gpio, uint32_t event)

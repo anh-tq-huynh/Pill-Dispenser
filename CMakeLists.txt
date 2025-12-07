@@ -26,6 +26,10 @@ add_executable(${PROJECT_NAME}
     main.c
         src/calibrate.c
         src/eeprom_i2c.c
+        src/iuart_lorawan.c
+        src/piezo_sensor.c
+        src/state_machine.c
+        src/piezo_sensor.h
 )
 
 # Create map/bin/hex/uf2 files
