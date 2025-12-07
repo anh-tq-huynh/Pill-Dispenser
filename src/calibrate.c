@@ -149,41 +149,43 @@ void dispenser_reverse_process(void) {
     }
 }
 
-
 /*
 void eeprom_read_log(LogEntry *log)
 {
     log->state = eeprom_read_byte(LOG_START);
     log->position = eeprom_read_byte(LOG_START + 1);
-}*/
+    log->position = eeprom_read_byte(LOG_START + 1);
+}
+*/
 
 bool check_recalibration(LogEntry *log)
 {
-    if (log->state == 0)  // boot
+    if (log == NULL) {
+        printf("Error: Log is NULL\n");
+        return false;
+    }
+    //boot
+    if (log->state == 0)
     {
         printf("Status: boot\n");
         return false;
     }
+
     if (log->state == 1)
     {
         printf("Current round: %d\n", log->position);
 
-        if (log->position == 8)
+        if (log->position == 7)
         {
-            if (log->state == 2) // pill dispensed
+            if (log->pill_dispensed)
             {
                 printf("Status: last pill has already dispensed\n");
                 return false;
             }
-            else if (log->state == 3) // turning but not dispensed
+            else
             {
                 printf("Status: last pill didn't dispense\n");
                 return true;
-            }
-            else
-            {
-                printf("Status: unknown\n");
-                return false;
             }
         }
         else
@@ -192,15 +194,18 @@ bool check_recalibration(LogEntry *log)
             return true;
         }
     }
-
     printf("Status: unknown\n");
     return false;
 }
 
 
 
-void recalibration_process()
+void recalibration_process(LogEntry *log)
 {
+    if (log == NULL) {
+        printf("Error: Log is NULL\n");
+        return;
+    }
     bool edge_detected = false;
     int step_count = 0;
     do {
@@ -210,7 +215,18 @@ void recalibration_process()
         step_count++;
     } while (!edge_detected && step_count < MAX_STEPS);
     if (edge_detected)
+    {
         printf("Falling edge is detected.\n");
+        printf("Now return to the position before power off.\n");
+        for (int i = 0; i < log->position; i++)
+        {
+            dispenser_process();
+        }
+        printf("Finish recalibrating!.\n");
+    }
     else
+    {
         printf("Error: Falling edge not detected within max steps.\n");
+    }
+
 }
