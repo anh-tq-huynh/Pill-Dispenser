@@ -8,8 +8,8 @@
 #include "hardware/i2c.h"
 
 #include "state_machine.h"
-
-void run_pill_despenser_sm(pill_despenser_sm *smi){
+/*
+void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     switch (smi->state) {
     case stBoot:
         //read status from EEPROM
@@ -100,4 +100,4 @@ void run_pill_despenser_sm(pill_despenser_sm *smi){
         smi->state = stBoot;
         break;
     }
-}
+}*/
