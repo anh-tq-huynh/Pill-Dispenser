@@ -63,19 +63,24 @@ State 5: Finished Dispensing
 typedef enum {
     stBoot,
     stWaitForCalibrationButton,
+	stCheckRecalibration,
     stCalibrating,
+	stRecalibrating,
     stWaitForStartButton,
     stDispensing,
     stFinishedDispensing,
 } pill_dispenser_st;
 
 typedef struct pill_dispenser_sm {
-    pill_dispenser_st state;
+	pill_dispenser_st state;
 	LogEntry log;
+	int available_wr_mem;
+	int latest_rd_mem;
 
 } pill_dispenser_sm;
 
 void run_pill_dispenser_sm(pill_dispenser_sm *smi);
+void led_init(const int led_pin);
 
 //void set_lights(bool red, bool yellow, bool green);
 
