@@ -2,6 +2,7 @@
 #define CALIBRATE_H
 
 #include "pico/stdlib.h"  // Include necessary Pico headers here or in your main
+#include "state_machine.h"
 
 #define OPTO 28
 #define D_PIN 2
@@ -27,11 +28,7 @@
 #define LOG_ENTRIES 32
 #define LOG_MAX_STR_LEN 61 //64-2CRC-1terminator
 
-typedef struct {
-    uint8_t state;
-    uint8_t position;
-	bool pill_dispensed;
-} LogEntry;
+
 
 
 
@@ -46,7 +43,7 @@ extern int previous_state;
 void calibration_process(void);
 void dispenser_process(void);
 void dispenser_reverse_process(void);
-void recalibration_process();
+void recalibration_process(pill_dispenser_sm *smi);
 void stepper_motor_init (void);
 
 

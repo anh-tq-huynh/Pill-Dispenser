@@ -6,7 +6,6 @@
 #include <string.h>
 #include <stdbool.h>
 #include "hardware/i2c.h"
-#include "state_machine.h"
 
 
 //global variable - be careful when implementing code together
