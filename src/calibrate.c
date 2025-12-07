@@ -218,7 +218,16 @@ void recalibration_process(LogEntry *log)
     {
         printf("Falling edge is detected.\n");
         printf("Now return to the position before power off.\n");
-        for (int i = 0; i < log->position; i++)
+        int turn_back_rounds;
+        if (log->pill_dispensed)
+        {
+            turn_back_rounds = log->position;
+        }
+        else
+        {
+            turn_back_rounds = log->position - 1;
+        }
+        for (int i = 0; i < turn_back_rounds; i++)
         {
             dispenser_process();
         }
