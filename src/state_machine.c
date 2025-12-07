@@ -21,7 +21,7 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
         {
             //Send LoRaWAN: "power off during turning"
             //Update EEPROM: "calibration done".
-            recalibration_process();
+            recalibration_process(&log);
             smi->state = stWaitForStartButton;
         }
         else

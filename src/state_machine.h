@@ -7,61 +7,55 @@
 
 /*Tram's state machine logic
 State 0: Boot/Init (new entry point, replaces your state 6)
-Read status from EEPROM.
-Join LoRaWAN if not joined (send commands 1-5, retry on fail).
-Send LoRaWAN: "boot".
-If last status was "motor is turning" (mid-turn):
-Check_recalibrate()  # Turn to find opto opening, without dispensing.
-Send LoRaWAN: "power off during turning".
-Update EEPROM: "calibration done".
-Go to State 3.
-
-Else:
-Update EEPROM: "wait for calibration".
-Go to State 1.
+ - Read status from EEPROM.
+ - Join LoRaWAN if not joined (send commands 1-5, retry on fail).
+ - Send LoRaWAN: "boot".
+ - If last status was "motor is turning" (mid-turn):
+ - Check_recalibrate()  # Turn to find opto opening, without dispensing.
+    + Send LoRaWAN: "power off during turning".
+    + Update EEPROM: "calibration done".
+    + Go to State 3.
+ -Else:
+    + Update EEPROM: "wait for calibration".
+    + Go to State 1.
 
 
 State 1: Wait for Calibration Button
-Blink LED (e.g., every 500ms).
-On button press: Go to State 2.
+ - Blink LED (e.g., every 500ms).
+ - On button press: Go to State 2.
 
 State 2: Calibrating
-Turn wheel at least one full turn until opto sensor detects opening.
-Update EEPROM: "calibrating".
-Send LoRaWAN: "calibrating".
-On success: Update EEPROM: "calibration done".
-Go to State 3.
-(Add timeout: If fail after X turns, blink error LED, retry or back to 1).
+ - Turn wheel at least one full turn until opto sensor detects opening.
+ - Update EEPROM: "calibrating".
+ - Send LoRaWAN: "calibrating".
+ - On success: Update EEPROM: "calibration done".
+ - Go to State 3.
 
 State 3: Calibration Done - Wait for Start Button
-LED on steady.
-On button press: Reset current_round to 1 in EEPROM.
-Go to State 4.
+ - LED on steady.
+ - On button press: Reset current_round to 1 in EEPROM.
+ - Go to State 4.
 
 State 4: Dispensing
-For current_round in 1 to 7:
-Update EEPROM: "round {current_round}/7 motor is turning".
-Send LoRaWAN: "round {current_round}/7 motor is turning".
-Rotate wheel 1/8th turn (one compartment).
-Check piezo for falling edge(s) within timeout (pill fall time ~3.5cm drop).
-If pill detected:
-Update EEPROM: "round {current_round}/7 pill dispensed".
-Send LoRaWAN: "round {current_round}/7 pill dispensed".
-
-Else:
-Blink LED 5 times.
-Update EEPROM: "round {current_round}/7 pill not dispensed".
-Send LoRaWAN: "round {current_round}/7 pill not dispensed".
-
-Increment current_round in EEPROM.
-Wait 30 seconds (timer/delay).
-
-After 7: Go to State 5.
-
+ - For current_round in 1 to 7:
+ - Update EEPROM: "round {current_round}/7 motor is turning".
+ - Send LoRaWAN: "round {current_round}/7 motor is turning".
+ - Rotate wheel 1/8th turn (one compartment).
+ - Wait 30 seconds (timer/delay).
+ - Check piezo for falling edge(s) (pill fall time ~3.5cm drop).
+ - If pill detected:
+   + Update EEPROM: "round {current_round}/7 pill dispensed".
+   + Send LoRaWAN: "round {current_round}/7 pill dispensed".
+ - Else:
+   + Blink LED 5 times.
+   + Update EEPROM: "round {current_round}/7 pill not dispensed".
+   + Send LoRaWAN: "round {current_round}/7 pill not dispensed".
+ - Increment current_round in EEPROM.
+ - After 7: Go to State 5.
 State 5: Finished Dispensing
-Update EEPROM: "done dispensed process".
-Send LoRaWAN: "dispenser empty".
-Go to State 1.  # Restart cycle.
+ - Update EEPROM: "done dispensed process".
+ - Send LoRaWAN: "dispenser empty".
+ - Go to State 1.  # Restart cycle.
  */
 
 #include "calibrate.h"

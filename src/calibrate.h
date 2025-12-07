@@ -1,7 +1,8 @@
 #ifndef CALIBRATE_H
 #define CALIBRATE_H
 
-#include "pico/stdlib.h"  // Include necessary Pico headers here or in your main
+#include "pico/stdlib.h"
+#include "eeprom_i2c.h"
 
 #define OPTO 28
 #define D_PIN 2
@@ -27,11 +28,32 @@
 #define LOG_ENTRIES 32
 #define LOG_MAX_STR_LEN 61 //64-2CRC-1terminator
 
+
+//Fix status report
+#define BOOT_STATUS "Boot"
+#define START_STATUS "Starting"
+#define DONE_STATUS "Done"
+#define WAIT_STATUS "Waiting to start"
+#define DISPENSING_STATUS "Dispensing"
+#define CYCLE_1_STATUS "1/8"
+#define CYCLE_2_STATUS "2/8"
+#define CYCLE_3_STATUS "3/8"
+#define CYCLE_4_STATUS "4/8"
+#define CYCLE_5_STATUS "5/8"
+#define CYCLE_6_STATUS "6/8"
+#define CYCLE_7_STATUS "7/8"
+#define TURNING_STATUS "Turning"
+#define DISPENSED_STATUS "Dispensed"
+#define NOT_DISPENSED_STATUS "Not dispensed"
+#define EMPTY_STATUS "The pill slot was empty"
+#define OFF_WHEN_TURNING_STATUS "Power off when turning"
+
 typedef struct {
     uint8_t state;
     uint8_t position;
-	bool pill_dispensed;
+    bool pill_dispensed;
 } LogEntry;
+
 
 extern int current_step;
 extern int average_steps;
@@ -45,7 +67,7 @@ void calibration_process(void);
 void dispenser_process(void);
 void dispenser_reverse_process(void);
 bool check_recalibration(LogEntry *log);
-void recalibration_process();
+void recalibration_process(LogEntry *log);
 
 
 #endif // CALIBRATE_H
