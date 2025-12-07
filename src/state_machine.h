@@ -58,20 +58,24 @@ State 5: Finished Dispensing
  - Go to State 1.  # Restart cycle.
  */
 
+#include "calibrate.h"
+
 typedef enum {
     stBoot,
     stWaitForCalibrationButton,
     stCalibrating,
     stWaitForStartButton,
-    stDispending,
-    stFinishedDispending,
-} pill_despenser_st;
+    stDispensing,
+    stFinishedDispensing,
+} pill_dispenser_st;
 
-typedef struct pill_despenser_sm {
-    pill_despenser_st state;
-} pill_despenser_sm;
+typedef struct pill_dispenser_sm {
+    pill_dispenser_st state;
+	LogEntry log;
 
-void run_pill_despenser_sm(pill_despenser_sm *smi);
+} pill_dispenser_sm;
+
+void run_pill_dispenser_sm(pill_dispenser_sm *smi);
 
 //void set_lights(bool red, bool yellow, bool green);
 
