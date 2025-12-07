@@ -159,6 +159,9 @@ void eeprom_read_log(LogEntry *log)
 
 bool check_recalibration(LogEntry *log)
 {
+	/* 0 - boot
+	 * 1 -
+	 **/
     if (log->state == 0)  // boot
     {
         printf("Status: boot\n");

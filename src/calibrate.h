@@ -30,6 +30,7 @@
 typedef struct {
     uint8_t state;
     uint8_t position;
+	bool pill_dispensed;
 } LogEntry;
 
 extern int current_step;

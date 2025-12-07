@@ -19,9 +19,10 @@
 
 //Fix status report
 #define BOOT_STATUS "Boot"
-#define START_STATUS "Starting"
-#define DONE_STATUS "Done"
-#define WAIT_STATUS "Waiting to start"
+#define START_STATUS "Start calibrating"
+#define DONE_STATUS "Done calibrating"
+#define WAIT_STATUS "Waiting for calibration"
+#define DISPENSE_WAIT_STATUS "Wating to dispense"
 #define DISPENSING_STATUS "Dispensing"
 #define CYCLE_1_STATUS "1/8"
 #define CYCLE_2_STATUS "2/8"
@@ -30,6 +31,7 @@
 #define CYCLE_5_STATUS "5/8"
 #define CYCLE_6_STATUS "6/8"
 #define CYCLE_7_STATUS "7/8"
+#define CYCLE_8_STATUS "8/8"
 #define TURNING_STATUS "Turning"
 #define DISPENSED_STATUS "Dispensed"
 #define NOT_DISPENSED_STATUS "Not dispensed"
@@ -142,30 +144,45 @@ int update_addr (int mem_addr, int add_how_much)
 
 void encapsulate_i2c_frame (uint8_t *array, int payload_size)
 {
-	uint16_t crc = crc16((uint8_t *)array, payload_size);
+	array [payload_size] = '\0';
+	uint16_t crc = crc16((uint8_t *)array, payload_size +1);
 	uint8_t crc_high_byte = (uint8_t) (crc >>8);
 	uint8_t crc_low_byte = (uint8_t) crc;
 
+
 	array [payload_size + 1] = crc_high_byte;
 	array [payload_size + 2] = crc_low_byte;
+
+	//printf("CRC high byte: %u\n", crc_high_byte);
+	//printf("CRC low byte: %u\n", crc_low_byte);
 }
 
 bool check_read (const char *array, int payload_size)
 {
+	printf("Array to check: %s [", array);
+	for (int i = 0; i < payload_size; i++)
+	{
+		printf("%u ", array[i]);
+	}
+	printf("\n]");
 	const bool array_not_empty = check_first_char((uint8_t*)array);
 	const bool null_exist = check_null((uint8_t*)array, payload_size);
 	const bool crc_is_valid = check_crc((uint8_t*)array, payload_size);
 
+	//printf("Array %s is not empty: %d\n",array, array_not_empty);
+	//printf("Array %s has null terminator %d\n",array, null_exist);
+	//printf("Array %s has valid crc: %d\n", array, crc_is_valid);
 	return array_not_empty && null_exist && crc_is_valid;
 }
 
 bool check_first_char (const uint8_t *array)
 {
-	return array[0] == 0xFF;
+	return array[0] != 0xFF;
 }
 
 bool check_null (const uint8_t *array, int payload_size)
 {
+
 	for (int i = 0; i < payload_size; i++)
 	{
 		if (array[i] == 0x00)
@@ -194,7 +211,15 @@ bool read_an_entry (uint8_t *array, int rd_mem_addr)
 	char temp_buffer[PAGE_SIZE];
 	i2c_read_byte((uint8_t*)temp_buffer,PAGE_SIZE,rd_mem_addr);
 
-	int read_size = (int) strlen(temp_buffer) +1;
+	int read_size = (int) strlen(temp_buffer) + 3;
+	//temp_buffer[strlen(temp_buffer)] = '\0';
+	printf("Memory %d: [", rd_mem_addr);
+
+	for (int i = 0; i < read_size; i++)
+	{
+		printf("%u ",temp_buffer[i]);
+	}
+	printf("]\n");
 	bool read_is_valid = check_read(temp_buffer, read_size);
 
 	if (read_is_valid)
@@ -208,28 +233,46 @@ bool read_an_entry (uint8_t *array, int rd_mem_addr)
 int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until invalid entry or full memory (rd_mem_addr == EEPROM_LIMIT)
 {
 	bool read_is_valid = true;
+	uint8_t temp_buffer[PAGE_SIZE];
 
 	while (read_is_valid && rd_mem_addr < EEPROM_LIMIT)
 	{
-		i2c_read_byte(array, PAGE_SIZE,rd_mem_addr);
-		read_is_valid = read_an_entry(array, rd_mem_addr);
-		update_addr(rd_mem_addr, PAGE_SIZE);
-	}
-	if (rd_mem_addr >= EEPROM_LIMIT)
+		i2c_read_byte(temp_buffer, PAGE_SIZE,rd_mem_addr);
+		read_is_valid = read_an_entry(temp_buffer, rd_mem_addr);
+		if (read_is_valid)
+		{
+			strcpy(array, temp_buffer);
+			rd_mem_addr = update_addr(rd_mem_addr, PAGE_SIZE);
+		}
+	} //at this point rd_mem_addr stores the next empty memory slot
+	//we want to return the latest read memory
+	if (rd_mem_addr > EEPROM_LIMIT)
 	{
-		rd_mem_addr = START_EEPROM;
+		rd_mem_addr = EEPROM_LIMIT;
 	}
-	return rd_mem_addr; //return the next available memory to read
+	else
+	{
+		rd_mem_addr -= PAGE_SIZE;
+	}
+	printf("Stop reading at %d\n", rd_mem_addr);
+	printf("Current state %s\n", temp_buffer);
+	return rd_mem_addr;
 }
 
 int write_new_entry(const char *array, int write_size, int wr_mem_addr)
 {
 	uint8_t to_write[PAGE_SIZE];
-	int payload_size = (int) strlen(array) +1 ;
-	convert_str_to_uint(array, to_write, payload_size);
+	int payload_size = (int) strlen(array);
+	convert_str_to_uint(array, to_write, payload_size +1);
 	encapsulate_i2c_frame(to_write,payload_size);
-	printf("To write %s\n", to_write);
-	i2c_write_byte(to_write,payload_size,wr_mem_addr);
+	//printf("To write %s\n", to_write);
+	printf("To write to Memory %d: [", wr_mem_addr);
+	for (int i = 0; i < payload_size+3; i++)
+	{
+		printf("%u ",to_write[i]);
+	}
+	printf("]\n");
+	i2c_write_byte(to_write,payload_size +3,wr_mem_addr);
 
 	update_addr(wr_mem_addr, PAGE_SIZE);
 	if (wr_mem_addr > MAX_START)
@@ -260,4 +303,63 @@ void convert_str_to_uint (const char *array_to_convert, uint8_t *converted_array
 	}
 }
 
-void check_latest_state_from_eeprom ()
+/*typedef struct pill_dispenser_sm {
+	pill_dispenser_st state;
+	LogEntry log;
+	LogEntry - states:
+	0 - Not dispensing (boot, wait for button, 1st calibration etc)
+	1 - Dispensing
+		position: 1,2,3,4,5,6,7,8
+		pill_dispensed: true, false
+
+} pill_dispenser_sm;
+
+
+
+typedef enum {
+	stBoot,
+	stWaitForCalibrationButton,
+	stCalibrating,
+	stWaitForStartButton,
+	stDispensing,
+	stFinishedDispensing,
+} pill_dispenser_st;*/
+void check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *state_array, int rd_mem_addr)
+{
+	read_all_entries((uint8_t *)state_array,rd_mem_addr);
+	char *cycles[] = {CYCLE_1_STATUS,CYCLE_2_STATUS,CYCLE_3_STATUS,CYCLE_4_STATUS,CYCLE_5_STATUS,CYCLE_6_STATUS,CYCLE_7_STATUS,CYCLE_8_STATUS};
+
+	if (strcmp(state_array, BOOT_STATUS) == 0)
+	{
+		printf("Booting\n");
+		this_dispenser ->state = stWaitForCalibrationButton;
+		this_dispenser ->log.state = 0;
+	}
+
+	if (strcmp(state_array,WAIT_STATUS) == 0)
+	{
+		printf("Waiting for calib button\n");
+		this_dispenser ->state = stWaitForCalibrationButton;
+		this_dispenser ->log.state = 0;
+	}
+
+	if (strcmp(state_array,START_STATUS) == 0)
+	{
+		printf("Start calibrating\n");
+		this_dispenser ->state = stCalibrating;
+		this_dispenser ->log.state = 0;
+	}
+	if (strcmp(state_array, DISPENSE_WAIT_STATUS) == 0)
+	{
+		printf("Waiting to dispense\n");
+		this_dispenser ->state = stWaitForStartButton;
+		this_dispenser ->log.state = 0;
+	}
+
+	if (strcmp(state_array, OFF_WHEN_TURNING_STATUS) == 0)
+	{
+
+		this_dispenser ->state = stCalibrating;
+	}
+
+}
