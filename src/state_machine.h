@@ -71,6 +71,12 @@ typedef enum {
     stFinishedDispensing,
 } pill_dispenser_st;
 
+typedef struct {
+	uint8_t state;
+	uint8_t position;
+	bool pill_dispensed;
+} LogEntry;
+
 typedef struct pill_dispenser_sm {
 	pill_dispenser_st state;
 	LogEntry log;
