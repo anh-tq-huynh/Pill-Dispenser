@@ -150,12 +150,12 @@ void dispenser_reverse_process(void) {
 }
 
 
-
+/*
 void eeprom_read_log(LogEntry *log)
 {
     log->state = eeprom_read_byte(LOG_START);
     log->position = eeprom_read_byte(LOG_START + 1);
-}
+}*/
 
 bool check_recalibration(LogEntry *log)
 {

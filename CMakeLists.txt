@@ -24,7 +24,8 @@ add_compile_options(-Wall
 # Tell CMake where to find the executable source file
 add_executable(${PROJECT_NAME} 
     main.c
-    calibrate.c
+        src/calibrate.c
+        src/eeprom_i2c.c
 )
 
 # Create map/bin/hex/uf2 files
@@ -35,6 +36,7 @@ target_link_libraries(${PROJECT_NAME}
         pico_stdlib
         hardware_pwm
         hardware_gpio
+        hardware_i2c
 )
 
 # Disable usb output, enable uart output

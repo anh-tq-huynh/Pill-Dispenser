@@ -1,7 +1,11 @@
 #include <stdio.h>
-#include "pico/stdlib.h"
-#include "calibrate.h"
+#include <string.h>
+#include <sys/unistd.h>
 
+#include "pico/stdlib.h"
+#include "src/calibrate.h"
+#include "src/eeprom_i2c.h"
+#if 1
 int main() {
 
     const uint led_pin = 22;
@@ -47,3 +51,34 @@ int main() {
         */
     }
 }
+
+#endif
+
+#if 0 //test EEPROM
+int main()
+{
+	stdio_init_all();
+	i2c_setup();
+
+	while (true)
+	{
+		char test_array [64] = "Boot\0";
+		//int size = strlen(test_array);
+		//i2c_write_byte((uint8_t *)test_array,size,0);
+		write_new_entry(test_array,64,0);
+
+		char test_array2 [64] = "Boot2\0";
+		write_new_entry(test_array2,64,0);
+
+		char read_array[64];
+		read_all_entries((uint8_t *) read_array,0);
+		//i2c_read_byte((uint8_t *)read_array,64,0);
+		printf("Read: %s\n", read_array);
+
+		sleep_ms(1000);
+	}
+
+
+
+}
+#endif
