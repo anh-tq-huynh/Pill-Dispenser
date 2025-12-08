@@ -22,5 +22,5 @@ int iuart_send(int uart_nr, const char *str);
 #define BAUD_RATE 9600
 
 void lora_send_message(char* message);
-bool lora_join_network();
+void lora_join_network();
 #endif //PILL_DISPENSER_IUART_H

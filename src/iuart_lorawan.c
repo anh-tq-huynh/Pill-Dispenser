@@ -60,20 +60,17 @@ typedef enum
 {
     STATE_CONNECTION_MODULE = 0,
     STATE_WAIT_AT_RESPONSE,
-    STATE_JOIN_NETWORK,
+	STATE_MODE,
+   STATE_KEY,
+   STATE_CLASS,
+   STATE_PORT,
+   STATE_JOIN
 } state_t;
 
 state_t state = STATE_CONNECTION_MODULE;
 
-typedef enum {
-    JOIN_STEP_MODE,
-    JOIN_STEP_KEY,
-    JOIN_STEP_CLASS,
-    JOIN_STEP_PORT,
-    JOIN_STEP_JOIN,
-} JoinStep_t;
 
-JoinStep_t join_step = JOIN_STEP_MODE;
+
 
 /*
 typedef enum
@@ -86,154 +83,150 @@ Lora_processing processing = JOIN_NETWORK;
 */
 
 
-bool lora_join_network()
+void lora_join_network()
 {
     bool final_connected = false;
-    while (!final_connected)
+	absolute_time_t timeout = make_timeout_time_ms(20000);
+    while (!final_connected && !time_reached(timeout))
     {
         switch (state)
 	    {
-	    case STATE_CONNECTION_MODULE:
-	        iuart_send(UART_NR, "AT\r\n");
-	        timeout_start = time_us_32();
-	        line_pos = 0;
-	        state = STATE_WAIT_AT_RESPONSE;
-	        break;
-	    case STATE_WAIT_AT_RESPONSE:
-	        bool received_at = read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT);
-	        if (received_at)
-	        {
-	            if (strstr(line_buffer, "OK")!= NULL)
-	            {
-	                printf("Connected to LoRa\n");
-	                printf("AT line received: [%s]\n", line_buffer);
-	                state = STATE_JOIN_NETWORK;
-	            }
-        		else
-	            {
-	                printf("Retry to connect to LoRa\n");
-	                state = STATE_CONNECTION_MODULE;
-	            }
-	        }
-	        else
-	        {
-	            printf("Timing out waiting AT response. Retry to connect to network\n");
-	            state = STATE_CONNECTION_MODULE;
+		    case STATE_CONNECTION_MODULE:
+		        iuart_send(UART_NR, "AT\r\n");
+		        timeout_start = time_us_64();
+		        line_pos = 0;
+		        state = STATE_WAIT_AT_RESPONSE;
+		        break;
+		    case STATE_WAIT_AT_RESPONSE:
+		        bool received_at = read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT);
+		        if (received_at)
+		        {
+		            if (strstr(line_buffer, "OK")!= NULL)
+		            {
+		                printf("Connected to LoRa\n");
+		                printf("AT line received: [%s]\n", line_buffer);
+		                state = STATE_MODE;
+		            }
+        			else
+		            {
+		                printf("Retry to connect to LoRa\n");
+		                state = STATE_CONNECTION_MODULE;
+		            }
+		        }
+		        else
+		        {
+		            //printf("Timing out waiting AT response. Retry to connect to network\n");
+		            state = STATE_CONNECTION_MODULE;
 
-	        }
-	        break;
+		        }
+		        break;
 
-	    case STATE_JOIN_NETWORK:
-	        switch(join_step)
-	        {
-	        case JOIN_STEP_MODE:
-	            iuart_send(UART_NR, "AT+MODE=LWOTAA\r\n");
-	            if (read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT))
-	            {
+		    case STATE_MODE:
+			            iuart_send(UART_NR, "AT+MODE=LWOTAA\r\n");
+			            if (read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT))
+			            {
 
-	                if (strstr(line_buffer, "+MODE: ")!= NULL)
-	                {
-	                    printf("Found MODE: %s\n", line_buffer);
-	                    join_step = JOIN_STEP_KEY;
-	                }else
-	                {
+			                if (strstr(line_buffer, "+MODE: ")!= NULL)
+			                {
+			                    printf("Found MODE: %s\n", line_buffer);
+			                    state = STATE_KEY;
+			                }else
+			                {
 
-	                    printf("Error: AT+MODE failed: %s\n", line_buffer);
-	                }
-	            }
-	            break;
+			                    printf("Error: AT+MODE failed: %s\n", line_buffer);
+			                }
+			            }
+			            break;
 
-	    case JOIN_STEP_KEY:
-	            iuart_send(UART_NR, "AT+KEY=APPKEY,\"ba41c7739a254ba6e0b4c383e66e553e\"\r\n");
-	            if (read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT))
-	            {
-	                if (strstr(line_buffer, "+KEY: APPKEY")!= NULL)
-	                {
-	                    printf("Found Key: %s\n", line_buffer);
-	                    join_step = JOIN_STEP_CLASS;
-	                }else
-	                {
-	                    printf("Error: AT+KEY failed: %s\n", line_buffer);
-	                }
-	            }
-	            break;
+	        case STATE_KEY:
+		        iuart_send(UART_NR, "AT+KEY=APPKEY,\"ba41c7739a254ba6e0b4c383e66e553e\"\r\n");
+		        if (read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT))
+		        {
+			        if (strstr(line_buffer, "+KEY: APPKEY") != NULL)
+			        {
+				        printf("Found Key: %s\n", line_buffer);
+				        state = STATE_CLASS;
+			        }
+			        else
+			        {
+				        printf("Error: AT+KEY failed: %s\n", line_buffer);
+			        }
+		        }
+		        break;
 
-	    case JOIN_STEP_CLASS:
-	            iuart_send(UART_NR, "AT+CLASS=A\r\n");
-	            if (read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT))
-	            {
-	                if (strstr(line_buffer, "+CLASS: ")!= NULL)
-	                {
-	                    join_step = JOIN_STEP_PORT;
-	                }else
-	                {
-	                    printf("Error: AT+KEY failed: %s\n", line_buffer);
-	                }
-	            }
-	            break;
+	        case STATE_CLASS:
+		        iuart_send(UART_NR, "AT+CLASS=A\r\n");
+		        if (read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT))
+		        {
+			        if (strstr(line_buffer, "+CLASS: ") != NULL)
+			        {
+				        state = STATE_PORT;
+			        }
+			        else
+			        {
+				        printf("Error: AT+KEY failed: %s\n", line_buffer);
+			        }
+		        }
+		        break;
 
-	    case JOIN_STEP_PORT:
-	            iuart_send(UART_NR, "AT+PORT=8\r\n");
-	            if (read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT))
-	            {
-	                if (strstr(line_buffer, "+PORT")!= NULL)
-	                {
-	                    printf("Found Port: %s\n", line_buffer);
-	                    join_step = JOIN_STEP_JOIN;
-	                }else
-	                {
-	                    printf("Error: AT+PORT=8 failed: %s\n", line_buffer);
-	                }
+	        case STATE_PORT:
+		        iuart_send(UART_NR, "AT+PORT=8\r\n");
+		        if (read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT))
+		        {
+			        if (strstr(line_buffer, "+PORT") != NULL)
+			        {
+				        printf("Found Port: %s\n", line_buffer);
+			        	printf("Attempt to connect\n");
+			        	printf("Connecting...\n");
+				        state = STATE_JOIN;
+			        }
+			        else
+			        {
+				        printf("Error: AT+PORT=8 failed: %s\n", line_buffer);
+			        }
+		        }
+		        break;
 
-	            }
-	            break;
-
-	    case JOIN_STEP_JOIN:
-	            printf("Attempt to connect\n");
-	            iuart_send(UART_NR, "AT+JOIN\r\n");
-	            bool is_connected = false;
-	            while (!is_connected)
-	            {
-	                read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT);
-	                printf(" %s\n", line_buffer);
-	                if (strstr(line_buffer, "+JOIN: Joined already")!= NULL)
-	                {
-	                	is_connected = true;
-	                    final_connected = true;
-
-	                }
-	            	if (strstr(line_buffer, "+JOIN: Network joined")!= NULL)
-	            	{
-	            		is_connected = true;
-	            		final_connected = true;
-
-	            	}
-	                if (strstr(line_buffer, "+JOIN: Join failed")!= NULL)
-	                {
-	                    printf("Join failed, retry now\n");
-	                    join_step = JOIN_STEP_JOIN;
-	                	is_connected = false;
-	                	final_connected = false;
-	                }
-	            }
-	            break;
-	        }
+	        case STATE_JOIN:
+		        iuart_send(UART_NR, "AT+JOIN\r\n");
+        		read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_OUT);
+        		//printf(" %s\n", line_buffer);
+        		if (strstr(line_buffer, "+JOIN: Joined already") != NULL)
+        		{
+        			printf("Connected to LoraWan at %llus\n", get_absolute_time()/1000000);
+        			final_connected = true;
+        		}
+        		if (strstr(line_buffer, "+JOIN: Network joined") != NULL)
+        		{
+        			printf("Connected to LoraWan at %llus\n", get_absolute_time()/1000000);
+        			final_connected = true;
+        		}
+        		if (strstr(line_buffer, "+JOIN: Join failed") != NULL)
+        		{
+        			printf("Join failed, retry now\n");
+        			state       = STATE_JOIN;
+        		}
+		        break;
 	    }
+
     }
-	return final_connected;
+	if (time_reached(timeout))
+	{
+		printf("Failed to connect LoraWan - Timed out\n");
+	}
 }
 
 void lora_send_message(char* message)
     {
         char send_message[256];
-        printf("Sending: %s", send_message);
+        //printf("Sending: %s", send_message);
         snprintf(send_message, sizeof(send_message), "AT+MSG=%s\r\n", message);
         iuart_send(UART_NR, send_message);
         bool connected = false;
         while (!connected)
         {
             read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_JOIN);
-            printf(" %s\n", line_buffer);
+            //printf(" %s\n", line_buffer);
             if (strstr(line_buffer, "+MSG: Done")!= NULL)
             {
                 connected = true;
@@ -327,10 +320,10 @@ int iuart_write(int uart_nr, const uint8_t *buffer, int size)
 {
     int count = 0;
     uart_t *u = uart_get_handle(uart_nr);
-	for (int i = 0; buffer[i] != '\n'; i++)
+	/*for (int i = 0; buffer[i] != '\n'; i++)
 	{
 		printf("%c",buffer[i]);
-	}
+	}*/
     // write data to ring buffer
     while(count < size && !queue_is_full(&u->tx)) {
         queue_add_blocking(&u->tx, buffer++);

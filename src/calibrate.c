@@ -202,6 +202,10 @@ void recalibration_process(pill_dispenser_sm *smi)
         {
             turn_back_rounds = smi -> log.position - 1;
         }
+    	int adjusted_steps = average_steps/(SEQUENCES_AMOUNT*4);
+    	for (int i = 0; i < adjusted_steps; i++) {
+    		step(-1);
+    	}
         for (int i = 0; i < turn_back_rounds; i++)
         {
             dispenser_process();
