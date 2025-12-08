@@ -8,6 +8,7 @@
 
 extern queue_t events;
 extern uint32_t last_time;
-extern int piezo_flag;
+extern bool piezo_flag;
+void piezo_init(void);
 
 #endif //PILL_DISPENSER_PIEZO_SENSOR_H

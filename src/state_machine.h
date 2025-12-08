@@ -5,6 +5,7 @@
 #ifndef PILL_DISPENSER_STATE_MACHINE_H
 #define PILL_DISPENSER_STATE_MACHINE_H
 
+#include "pico/util/queue.h"
 /*Tram's state machine logic
 State 0: Boot/Init (new entry point, replaces your state 6)
  - Read status from EEPROM.
@@ -82,11 +83,13 @@ typedef struct pill_dispenser_sm {
 	LogEntry log;
 	int available_wr_mem;
 	int latest_rd_mem;
+	int average_step;
 
 } pill_dispenser_sm;
 
 void run_pill_dispenser_sm(pill_dispenser_sm *smi);
 void led_init(const int led_pin);
+extern queue_t events;
 
 //void set_lights(bool red, bool yellow, bool green);
 

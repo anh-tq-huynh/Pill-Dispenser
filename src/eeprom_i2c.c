@@ -2,6 +2,7 @@
 #include "eeprom_i2c.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/unistd.h>
 
@@ -25,6 +26,7 @@ int find_position (const char *array);
 int get_position_x_page_ahead_from_eeprom( int current_rd_addr,  int page_ahead);
 void update_state_after_dispense_check (pill_dispenser_sm *this_dispenser, const char *dispense_status, int current_mem_addr);
 int erase_memory (void);
+int get_ave_step_x_page_ahead_from_eeprom (const int current_rd_addr, const int page_ahead);
 
 
 void reset_i2c (void)
@@ -214,7 +216,7 @@ int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until inval
 		read_is_valid = read_an_entry(temp_buffer, rd_mem_addr);
 		if (read_is_valid)
 		{
-			printf("Memory %d: %s\n", rd_mem_addr, temp_buffer);
+			//printf("Memory %d: %s\n", rd_mem_addr, temp_buffer);
 			strcpy((char*) array, (char*) temp_buffer);
 			rd_mem_addr = update_addr(rd_mem_addr, PAGE_SIZE);
 		}
@@ -300,6 +302,7 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 	if (strcmp(state_array, BOOT_STATUS) == 0)
 	{
 		this_dispenser ->state = stWaitForCalibrationButton;
+		this_dispenser ->log.position = 1;
 		this_dispenser ->log.state = 0;
 
 		return rd_mem_addr + PAGE_SIZE;
@@ -350,8 +353,10 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 		if (strcmp(turning_data, TURNING_STATUS) == 0)
 		{
 			int position = get_position_x_page_ahead_from_eeprom(check_addr, 1);
+			int ave_step = get_ave_step_x_page_ahead_from_eeprom(rd_mem_addr,2);
 			this_dispenser ->log.state = 1;
 			this_dispenser ->log.position = position;
+			this_dispenser->average_step = ave_step;
 			this_dispenser -> log.pill_dispensed = false;
 		}
 		if (strcmp(turning_data, NOT_DISPENSED_STATUS) == 0|| strcmp(turning_data, DISPENSED_STATUS) == 0 )
@@ -369,8 +374,10 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 	if (strcmp(state_array, TURNING_STATUS) == 0)
 	{
 		int position = get_position_x_page_ahead_from_eeprom(rd_mem_addr, 1);
+		int ave_step = get_ave_step_x_page_ahead_from_eeprom(rd_mem_addr,2);
 		this_dispenser ->log.state = 1;
 		this_dispenser ->log.position = position;
+		this_dispenser->average_step = ave_step;
 		this_dispenser -> log.pill_dispensed = false;
 		return rd_mem_addr + PAGE_SIZE;
 	}
@@ -379,28 +386,51 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 		this_dispenser -> state = stBoot;
 		return rd_mem_addr + PAGE_SIZE;
 	}
+	if (find_position(state_array) != 0)
+	{
+		int position = find_position(state_array);
+		int ave_step = get_ave_step_x_page_ahead_from_eeprom(rd_mem_addr,1);
+		this_dispenser ->log.state = 1;
+		this_dispenser ->log.position = position;
+		this_dispenser -> log.pill_dispensed = false;
+		this_dispenser ->average_step = ave_step;
+		return rd_mem_addr + PAGE_SIZE;
+	}
 	return -1;
 }
 
 void update_state_after_dispense_check (pill_dispenser_sm *this_dispenser, const char *dispense_status, const int current_mem_addr)
 {
 	int position = get_position_x_page_ahead_from_eeprom(current_mem_addr, 2);
+	int ave_step = get_ave_step_x_page_ahead_from_eeprom(current_mem_addr,3);
 	this_dispenser ->log.state = 1;
 	this_dispenser ->log.position = position;
+	this_dispenser ->average_step = ave_step;
 	this_dispenser -> log.pill_dispensed = (strcmp(dispense_status, DISPENSED_STATUS) == 0) ? true : false;
 }
+
+
 
 int get_position_x_page_ahead_from_eeprom(const int current_rd_addr, const int page_ahead)
 {
 	char cycle_info[PAGE_SIZE];
 	int cycle_check_addr = current_rd_addr - PAGE_SIZE * page_ahead;
 	i2c_read_byte((uint8_t *)cycle_info, PAGE_SIZE, cycle_check_addr);
-	printf("Position is read at memory %d: %s", cycle_check_addr, cycle_info);
-	printf("Position: %s\n", cycle_info);
+	//printf("Position is read at memory %d: %s", cycle_check_addr, cycle_info);
+	//printf("Position: %s\n", cycle_info);
 
 	int position = find_position(cycle_info);
 	printf("Position in number: %d\n", position);
 	return position;
+}
+
+int get_ave_step_x_page_ahead_from_eeprom (const int current_rd_addr, const int page_ahead)
+{
+	char ave_step_info[PAGE_SIZE];
+	int ave_step_check_addr = current_rd_addr - PAGE_SIZE * page_ahead;
+	i2c_read_byte((uint8_t *)ave_step_info, PAGE_SIZE, ave_step_check_addr);
+
+	return atoi(ave_step_info);
 }
 
 int find_position (const char *array)
@@ -430,7 +460,7 @@ int erase_memory (void)
 	for (int i = 0; i < number_of_states_to_save; i++)
 	{
 		char state[PAGE_SIZE];
-		read_an_entry((uint8_t*)state,rd_state_mem_addr);
+		i2c_read_byte((uint8_t*)state, PAGE_SIZE,rd_state_mem_addr);
 		rd_state_mem_addr += PAGE_SIZE;
 		wr_state_mem_addr = write_new_entry(state, PAGE_SIZE, wr_state_mem_addr);
 	}

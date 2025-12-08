@@ -9,51 +9,51 @@
 #include "state_machine.h"
 #include "iuart_lorawan.h"
 #include "piezo_sensor.h"
-#include "pico/util/queue.h"
+
 
 #define LED 22
 #define SW0 9
-
-queue_t btn_events;
-
+#define DISPENSE_TIME_OUT 10000000
 
 
-void btn_callback(uint gpio, uint32_t event_mask)
-{
-	if (gpio == SW0)
-	{
-		int value = 1;
-		if (!gpio_get(SW0))
-		{
-			queue_try_add(&btn_events, &value);
-		}
-	}
-}
+
 void led_init(const int led_pin)
 {
 	gpio_init(led_pin);
 	gpio_set_dir(led_pin, GPIO_OUT);
 	gpio_init(SW0);
 	gpio_pull_up(SW0);
-	queue_init(&btn_events, sizeof(int), 1);
-	gpio_set_irq_enabled_with_callback(SW0,GPIO_IRQ_EDGE_FALL, true, btn_callback);
 }
+
+void wait_for_btn_blink(void)
+{
+	absolute_time_t timeout = make_timeout_time_ms(500);
+	while (gpio_get(SW0))
+	{
+		if (time_reached(timeout))
+		{
+			gpio_put(LED, !gpio_get(LED));
+			timeout = make_timeout_time_ms(500);
+		}
+		sleep_ms(10);
+	}
+	gpio_put(LED, false);
+}
+
 
 void wait_for_btn(void)
 {
-	int btn_value;
-	while (queue_is_empty(&btn_events))
+	absolute_time_t timeout = make_timeout_time_ms(500);
+	while (gpio_get(SW0))
 	{
-		gpio_put(LED, true);
-		sleep_ms(500);
-		gpio_put(LED, false);
-		sleep_ms(500);
+		if (time_reached(timeout))
+		{
+			gpio_put(LED, true);
+			timeout = make_timeout_time_ms(500);
+		}
+		sleep_ms(10);
 	}
-
-	while (!queue_is_empty(&btn_events))
-	{
-		queue_remove_blocking(&btn_events, &btn_value);
-	}
+	gpio_put(LED, false);
 }
 
 void blink_5_times (void)
@@ -101,15 +101,23 @@ bool check_recalibration(const pill_dispenser_sm *smi)
 	return false;
 }
 
-void remove_blank_space (char *to_send_lorawan)
+void remove_blank_space (char *to_write,char *to_send_lorawan)
 {
-	for (int i = 0; to_send_lorawan[i] != '\0'; i++)
+	int count = 0;
+	for (int i = 0; to_write[i] != '\0'; i++)
 	{
-		if ((uint8_t)to_send_lorawan[i] == 32)
+		if (to_write[i] == ' '||to_write[i] == '/')
 		{
-			to_send_lorawan[i] = 95;
+			to_send_lorawan[i] = '_' ;
 		}
+		else
+		{
+			to_send_lorawan[i] = to_write[i];
+		}
+		count++;
 	}
+	to_send_lorawan[count] = '\0';
+	//printf("To send to LoraWan: %s\n", to_send_lorawan);
 }
 int report_status(char *to_write, int wr_mem)
 {
@@ -117,24 +125,37 @@ int report_status(char *to_write, int wr_mem)
 	char write_buffer[PAGE_SIZE];
 	strcpy(write_buffer,to_write);
 	wr_mem = write_new_entry(write_buffer,PAGE_SIZE,wr_mem);
-/*
-	//send to LoraWan
-	remove_blank_space(to_write);
-	lora_send_message(to_write);
-	return wr_mem;*/
 
+	//send to LoraWan
+	char to_send_lorawan[PAGE_SIZE];
+	remove_blank_space(to_write, to_send_lorawan);
+	printf("To send to Lora: %s\n", to_send_lorawan);
+	lora_send_message(to_send_lorawan);
+
+	return wr_mem;
+}
+
+int report_average_step(int average_step, int wr_mem)
+{
+	char write_buffer[PAGE_SIZE];
+	sprintf(write_buffer, "%d", average_step);
+	wr_mem = write_new_entry(write_buffer,PAGE_SIZE,wr_mem);
 	return wr_mem;
 }
 
 void state_boot (pill_dispenser_sm *smi )
 {
+
+	//join LORAWAN
+	printf("Connecting to LoraWan\n");
+	lora_join_network();
 	char state_array[PAGE_SIZE];
 	int next_available_mem = check_latest_state_from_eeprom(smi,state_array,START_EEPROM);
 
 	//Write BOOT_STATUS to memory and LoraWan
 	printf("Booting program...\n");
 
-	//Update memory address nad log state based on the memory
+	//Update memory address and log state based on the memory
 	if (next_available_mem == -1)
 	{
 		printf("Memory is empty. Starting the program\n");
@@ -151,13 +172,14 @@ void state_boot (pill_dispenser_sm *smi )
 		smi -> latest_rd_mem = next_available_mem - PAGE_SIZE;
 	}
 
-	//join LORAWAN
-	//lora_join_network();
+
 	smi -> available_wr_mem = report_status(BOOT_STATUS,smi->available_wr_mem);
-	printf("Log position: %d\n", smi ->log.position);
+	//printf("Log position: %d\n", smi ->log.position);
 	smi -> state = stCheckRecalibration;
 
 }
+
+
 void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     switch (smi->state)
     {
@@ -181,19 +203,20 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     	case stWaitForCalibrationButton:
     		printf("\nWait for calibration, press SW0 to continue\n");
     		smi -> available_wr_mem = report_status(WAIT_STATUS, smi -> available_wr_mem);
-    		wait_for_btn();
+    		wait_for_btn_blink();
     		smi -> state = stCalibrating;
     		break;
 
     	case stRecalibrating:
     		printf("Re - Calibrating\n");
     		smi -> available_wr_mem = report_status(OFF_WHEN_TURNING_STATUS, smi -> available_wr_mem);
-    		average_steps = 4096;
+    		average_steps = smi ->average_step;
+    		printf("Average steps: %d\n", smi ->average_step);
     		recalibration_process(smi);
     		smi -> state = stDispensing;
     		break;
     	case stCalibrating:
-			printf("Calibrating\n");
+    		printf("Calibrating\n");
     		smi ->available_wr_mem = report_status(START_STATUS, smi -> available_wr_mem);
     		calibration_process();
     		printf("Finished calibrating\n");
@@ -201,25 +224,18 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     		smi -> state = stWaitForStartButton;
     		break;
     	case stWaitForStartButton:
-			printf("\nWaiting to dispense, press SW0 to continue\n");
-    		int btn_pressed;
-    		while (queue_is_empty(&btn_events))
-    		{
-    			gpio_put(LED, true);
-    			sleep_ms(500);
-    		}
-    		while (!queue_is_empty(&btn_events))
-    		{
-    			queue_remove_blocking(&btn_events, &btn_pressed);
-    		}
+    		printf("\nWaiting to dispense, press SW0 to continue\n");
+    		wait_for_btn();
     		smi -> state = stDispensing;
     		break;
     	case stDispensing:
     		for (int i = smi->log.position ; i < 8; i++)
     		{
+    			uint64_t start_time = time_us_64();
     			printf("From %d/8 turning to next slot\n",i);
     			char *cycles[] = {CYCLE_1_STATUS,CYCLE_2_STATUS,CYCLE_3_STATUS,CYCLE_4_STATUS,CYCLE_5_STATUS,CYCLE_6_STATUS,CYCLE_7_STATUS,CYCLE_8_STATUS};
-				smi -> available_wr_mem = report_status(cycles[i -1], smi ->available_wr_mem);
+    			smi -> available_wr_mem = report_average_step(average_steps, smi ->available_wr_mem);
+    			smi -> available_wr_mem = report_status(cycles[i -1], smi ->available_wr_mem);
     			smi ->available_wr_mem = report_status(TURNING_STATUS, smi ->available_wr_mem);
     			smi -> log.state = 1;
     			smi -> log.position = i;
@@ -235,7 +251,7 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     			}
     			if (count > 0)
     			{
-    				printf("pill detected (%d falling edges)\n", count);
+    				printf("Pill detected \n");
     				smi ->available_wr_mem = report_status(DISPENSED_STATUS, smi ->available_wr_mem);
     				//Update EEPROM: "round {current_round}/7 pill dispensed".
     				//Send LoRaWAN: "round {current_round}/7 pill dispensed".
@@ -250,6 +266,13 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     				//Send LoRaWAN: "round {current_round}/7 pill not dispensed".
     				//Increment current_round in EEPROM.
     			}
+    			uint64_t end_time = time_us_64();
+    			uint64_t time_elapsed = end_time-start_time;
+    			if (time_elapsed < DISPENSE_TIME_OUT)
+    			{
+    				sleep_us(DISPENSE_TIME_OUT-time_elapsed);
+    			}
+
     		}
 
     		smi->state = stFinishedDispensing;

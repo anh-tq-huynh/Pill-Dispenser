@@ -23,25 +23,13 @@ typedef enum operation_state
 	FINISHED,
 } operating_state;
 
-typedef struct turning_data
-{
-	int cycle_no;
-	bool pill_is_dispensed;
-} turning_state;
 
-/*
-typedef struct machine_state
-{
-	operating_state operating_at;
-	turning_state turning_at;
-	bool turn_slot_is_empty;
-};*/
 
 #define BOOT_STATUS "Boot"
-#define START_STATUS "Start calibrating"
-#define DONE_STATUS "Done calibrating"
-#define WAIT_STATUS "Waiting for calibration"
-#define DISPENSE_WAIT_STATUS "Waiting to dispense"
+#define START_STATUS "Start calib"
+#define DONE_STATUS "Done calib"
+#define WAIT_STATUS "Wait calib"
+#define DISPENSE_WAIT_STATUS "Wait dispense"
 #define DISPENSING_STATUS "Dispensing"
 #define CYCLE_1_STATUS "1/8"
 #define CYCLE_2_STATUS "2/8"

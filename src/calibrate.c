@@ -145,6 +145,10 @@ void calibration_process(void) {
 
     average_steps = ((counts[0] + counts[1] + counts[2]) / 3);
     printf("Average steps: %d\n", average_steps);
+	int adjusted_steps = average_steps/(SEQUENCES_AMOUNT*4);
+	for (int i = 0; i < adjusted_steps; i++) {
+		step(1);
+	}
     calibrated = true;
 }
 
@@ -198,6 +202,10 @@ void recalibration_process(pill_dispenser_sm *smi)
         {
             turn_back_rounds = smi -> log.position - 1;
         }
+    	int adjusted_steps = average_steps/(SEQUENCES_AMOUNT*4);
+    	for (int i = 0; i < adjusted_steps; i++) {
+    		step(-1);
+    	}
         for (int i = 0; i < turn_back_rounds; i++)
         {
             dispenser_process();
