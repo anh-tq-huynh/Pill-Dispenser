@@ -7,6 +7,7 @@
 #include "src/eeprom_i2c.h"
 #include "src/iuart_lorawan.h"
 #include "src/state_machine.h"
+#include "src/piezo_sensor.h"
 #define LED 22
 #define SW0 9
 
@@ -22,6 +23,9 @@ int main() {
     // Initialize stepper pins & opto sensor
     stepper_motor_init();
 	previous_state = gpio_get(OPTO); // Access global calibrate.h
+
+	//Initialize Piezo
+	piezo_init();
 
 	//Initialize I2C
 	i2c_setup();

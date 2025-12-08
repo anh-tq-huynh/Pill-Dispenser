@@ -40,6 +40,7 @@ extern const uint stepper_pins[PIN_AMOUNT];
 extern const int sequences[SEQUENCES_AMOUNT][PIN_AMOUNT];
 extern int previous_state;
 
+typedef struct pill_dispenser_sm pill_dispenser_sm;
 void calibration_process(void);
 void dispenser_process(void);
 void dispenser_reverse_process(void);

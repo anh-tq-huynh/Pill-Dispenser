@@ -300,6 +300,7 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 	if (strcmp(state_array, BOOT_STATUS) == 0)
 	{
 		this_dispenser ->state = stWaitForCalibrationButton;
+		this_dispenser ->log.position = 1;
 		this_dispenser ->log.state = 0;
 
 		return rd_mem_addr + PAGE_SIZE;
@@ -379,6 +380,14 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 		this_dispenser -> state = stBoot;
 		return rd_mem_addr + PAGE_SIZE;
 	}
+	if (find_position(state_array) != 0)
+	{
+		int position = find_position(state_array);
+		this_dispenser ->log.state = 1;
+		this_dispenser ->log.position = position;
+		this_dispenser -> log.pill_dispensed = false;
+		return rd_mem_addr + PAGE_SIZE;
+	}
 	return -1;
 }
 
@@ -402,6 +411,8 @@ int get_position_x_page_ahead_from_eeprom(const int current_rd_addr, const int p
 	printf("Position in number: %d\n", position);
 	return position;
 }
+
+
 
 int find_position (const char *array)
 {
@@ -430,7 +441,7 @@ int erase_memory (void)
 	for (int i = 0; i < number_of_states_to_save; i++)
 	{
 		char state[PAGE_SIZE];
-		read_an_entry((uint8_t*)state,rd_state_mem_addr);
+		i2c_read_byte((uint8_t*)state, PAGE_SIZE,rd_state_mem_addr);
 		rd_state_mem_addr += PAGE_SIZE;
 		wr_state_mem_addr = write_new_entry(state, PAGE_SIZE, wr_state_mem_addr);
 	}

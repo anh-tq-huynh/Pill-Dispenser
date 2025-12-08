@@ -17,7 +17,6 @@
 queue_t btn_events;
 
 
-
 void btn_callback(uint gpio, uint32_t event_mask)
 {
 	if (gpio == SW0)
@@ -50,10 +49,8 @@ void wait_for_btn(void)
 		sleep_ms(500);
 	}
 
-	while (!queue_is_empty(&btn_events))
-	{
-		queue_remove_blocking(&btn_events, &btn_value);
-	}
+	while (queue_try_remove(&btn_events, &btn_value))
+	{}
 }
 
 void blink_5_times (void)
@@ -101,15 +98,23 @@ bool check_recalibration(const pill_dispenser_sm *smi)
 	return false;
 }
 
-void remove_blank_space (char *to_send_lorawan)
+void remove_blank_space (char *to_write,char *to_send_lorawan)
 {
-	for (int i = 0; to_send_lorawan[i] != '\0'; i++)
+	int count = 0;
+	for (int i = 0; to_write[i] != '\0'; i++)
 	{
-		if ((uint8_t)to_send_lorawan[i] == 32)
+		if (to_write[i] == ' '||to_write[i] == '/')
 		{
-			to_send_lorawan[i] = 95;
+			to_send_lorawan[i] = '_' ;
 		}
+		else
+		{
+			to_send_lorawan[i] = to_write[i];
+		}
+		count++;
 	}
+	to_send_lorawan[count] = '\0';
+	//printf("To send to LoraWan: %s\n", to_send_lorawan);
 }
 int report_status(char *to_write, int wr_mem)
 {
@@ -117,22 +122,33 @@ int report_status(char *to_write, int wr_mem)
 	char write_buffer[PAGE_SIZE];
 	strcpy(write_buffer,to_write);
 	wr_mem = write_new_entry(write_buffer,PAGE_SIZE,wr_mem);
-/*
+
 	//send to LoraWan
-	remove_blank_space(to_write);
-	lora_send_message(to_write);
-	return wr_mem;*/
+	char to_send_lorawan[PAGE_SIZE];
+	remove_blank_space(to_write, to_send_lorawan);
+	lora_send_message(to_send_lorawan);
 
 	return wr_mem;
 }
 
 void state_boot (pill_dispenser_sm *smi )
 {
+
+	//join LORAWAN
+	printf("Connecting to LoraWan\n");
+	bool lora_is_connected = false;
+	while (lora_is_connected == false)
+	{
+		lora_is_connected = lora_join_network();
+		printf("Lora is connected %d\n", lora_is_connected);
+	}
 	char state_array[PAGE_SIZE];
 	int next_available_mem = check_latest_state_from_eeprom(smi,state_array,START_EEPROM);
 
 	//Write BOOT_STATUS to memory and LoraWan
 	printf("Booting program...\n");
+
+
 
 	//Update memory address nad log state based on the memory
 	if (next_available_mem == -1)
@@ -151,8 +167,7 @@ void state_boot (pill_dispenser_sm *smi )
 		smi -> latest_rd_mem = next_available_mem - PAGE_SIZE;
 	}
 
-	//join LORAWAN
-	//lora_join_network();
+
 	smi -> available_wr_mem = report_status(BOOT_STATUS,smi->available_wr_mem);
 	printf("Log position: %d\n", smi ->log.position);
 	smi -> state = stCheckRecalibration;
@@ -208,10 +223,9 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     			gpio_put(LED, true);
     			sleep_ms(500);
     		}
-    		while (!queue_is_empty(&btn_events))
-    		{
-    			queue_remove_blocking(&btn_events, &btn_pressed);
-    		}
+    		while (queue_try_remove(&btn_events, &btn_pressed))
+    		{}
+    		gpio_put(LED, false);
     		smi -> state = stDispensing;
     		break;
     	case stDispensing:
@@ -227,15 +241,17 @@ void run_pill_dispenser_sm(pill_dispenser_sm *smi){
     			//Send LoRaWAN: "round {i}/7 motor is turning".
     			dispenser_process();
     			sleep_ms(300);
-    			int flag = 0;
-    			int count = 0;
-    			while (queue_try_remove(&events, &flag))
+    			//int flag = 0;
+    			//int count = 0;
+    			/*while (queue_try_remove(&events, &flag))
     			{
     				count ++;
-    			}
-    			if (count > 0)
+    			}*/
+    			bool pill_dispensed = false;
+    			pill_dispensed = piezo_callback();
+    			if (pill_dispensed)
     			{
-    				printf("pill detected (%d falling edges)\n", count);
+    				printf("Pill detected \n");
     				smi ->available_wr_mem = report_status(DISPENSED_STATUS, smi ->available_wr_mem);
     				//Update EEPROM: "round {current_round}/7 pill dispensed".
     				//Send LoRaWAN: "round {current_round}/7 pill dispensed".
