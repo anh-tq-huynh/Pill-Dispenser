@@ -83,7 +83,7 @@ Lora_processing processing = JOIN_NETWORK;
 */
 
 
-void lora_join_network()
+bool lora_join_network()
 {
     bool final_connected = false;
 	absolute_time_t timeout = make_timeout_time_ms(20000);
@@ -214,25 +214,34 @@ void lora_join_network()
 	{
 		printf("Failed to connect LoraWan - Timed out\n");
 	}
+	return final_connected;
 }
 
 void lora_send_message(char* message)
-    {
+{
         char send_message[256];
         //printf("Sending: %s", send_message);
+		//printf("Waiting for LoraWan response...\n");
         snprintf(send_message, sizeof(send_message), "AT+MSG=%s\r\n", message);
         iuart_send(UART_NR, send_message);
         bool connected = false;
-        while (!connected)
+		absolute_time_t timeout = make_timeout_time_ms(10000);
+        while (!connected && !time_reached(timeout))
         {
             read_line_time_out(UART_NR, line_buffer, BUFFER_SIZE, TIME_JOIN);
             //printf(" %s\n", line_buffer);
             if (strstr(line_buffer, "+MSG: Done")!= NULL)
             {
+
                 connected = true;
             }
         }
-    }
+		if (!connected)
+		{
+			printf("Skip waiting for LoraWan\n");
+		}
+}
+
 
 bool read_line_time_out(int uart_nr, char *buf, int max_len, uint32_t timeout_ms)
     {

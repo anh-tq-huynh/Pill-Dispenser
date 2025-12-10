@@ -66,7 +66,7 @@ Go to State 1.  # Restart cycle.
  */
 
 #include "calibrate.h"
-
+extern bool lorawant_is_connected;
 typedef enum {
     stBoot,
     stWaitForCalibrationButton,
