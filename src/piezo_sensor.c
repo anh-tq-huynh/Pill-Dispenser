@@ -21,7 +21,7 @@ void(piezo_callback)(uint gpio, uint32_t event)
 		if ((event & GPIO_IRQ_EDGE_FALL) != 0)
 		{
 			uint32_t now = time_us_32();
-			if (now - last_time >7000)
+			if (now - last_time >8000)
 			{
 				piezo_flag = 1;
 				queue_try_add(&events, &piezo_flag);

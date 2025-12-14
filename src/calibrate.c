@@ -102,7 +102,7 @@ void calibration_process(void) {
         return;
     }
 
-    printf("Falling edge is detected.\n");
+    //printf("Falling edge is detected.\n");
 
     int counts[CALIB_TIMES];
 
@@ -137,7 +137,7 @@ void calibration_process(void) {
         }
 
         counts[i] = count;
-        printf("Falling edge is detected.\n");
+        //printf("Falling edge is detected.\n");
         printf("Round %d: %d steps.\n", i+1, count);
         i++;
         sleep_ms(SMALL_DEBOUNCE_TIME);
@@ -191,7 +191,7 @@ void recalibration_process(pill_dispenser_sm *smi)
     } while (!edge_detected && step_count < MAX_STEPS);
     if (edge_detected)
     {
-        printf("Falling edge is detected.\n");
+        //printf("Falling edge is detected.\n");
         printf("Now return to the position before power off.\n");
         int turn_back_rounds;
         if (smi -> log.pill_dispensed)
@@ -200,7 +200,7 @@ void recalibration_process(pill_dispenser_sm *smi)
         }
         else
         {
-            turn_back_rounds = smi -> log.position - 1;
+            turn_back_rounds = smi -> log.position-1;
         }
     	int adjusted_steps = average_steps/(SEQUENCES_AMOUNT*4);
     	for (int i = 0; i < adjusted_steps; i++) {
@@ -210,7 +210,7 @@ void recalibration_process(pill_dispenser_sm *smi)
         {
             dispenser_process();
         }
-        printf("Finish recalibrating!.\n");
+        printf("Finish recalibrating! Reboot the program\n");
     }
     else
     {

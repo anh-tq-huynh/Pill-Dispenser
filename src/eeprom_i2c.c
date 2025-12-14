@@ -10,9 +10,9 @@
 #include "pico/time.h"
 #include "state_machine.h"
 
-#define SDA_PIN 14
-#define SCL_PIN 15
-#define I2C_NR i2c1
+#define SDA_PIN 16
+#define SCL_PIN 17
+#define I2C_NR i2c0
 #define BAUDRATE 100000
 #define SLAVE_ADDR 0x50
 #define ERASE_SIZE 1
@@ -234,7 +234,7 @@ int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until inval
 
 	//As the latest state is always "Boot" from the start of the program, we check the value right before it
 	//i2c_read_byte(array, PAGE_SIZE,rd_mem_addr - PAGE_SIZE);
-	printf("Stop reading at %d\n", rd_mem_addr);
+	//printf("Stop reading at %d\n", rd_mem_addr);
 	if (array != NULL)
 	{
 		printf("\nLast state: %s\n", (char* )array);
@@ -343,7 +343,7 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 
 	if (strcmp(state_array, OFF_WHEN_TURNING_STATUS) == 0)
 	{
-		//2 cases (Dispensed/Not dispensed/Turning)
+		//3 cases (Dispensed/Not dispensed/Turning)
 		char turning_data[PAGE_SIZE];
 		int check_addr = rd_mem_addr - PAGE_SIZE;
 
@@ -383,6 +383,8 @@ int check_latest_state_from_eeprom (pill_dispenser_sm *this_dispenser, char *sta
 	}
 	if (strcmp(state_array,FINISHED_STATUS) == 0)
 	{
+		this_dispenser -> log.state = 0;
+		this_dispenser -> log.position = 1;
 		this_dispenser -> state = stBoot;
 		return rd_mem_addr + PAGE_SIZE;
 	}
@@ -452,27 +454,25 @@ int find_position (const char *array)
 int erase_memory (void)
 {
 	printf("Clearing memory\n");
-	//Save the last 256 bytes (4 latest states) and overwrite values into the beginning of memory
-	int number_of_states_to_save = 4;
-	int rd_state_mem_addr = EEPROM_LIMIT - PAGE_SIZE * number_of_states_to_save;
-	int wr_state_mem_addr = START_EEPROM;
 
-	for (int i = 0; i < number_of_states_to_save; i++)
-	{
+	const int number_of_states_to_save = 5;
+	int rd = EEPROM_LIMIT - PAGE_SIZE * number_of_states_to_save;
+	int wr = START_EEPROM;
+
+	// Copy last N pages to the start
+	for (int i = 0; i < number_of_states_to_save; i++) {
 		char state[PAGE_SIZE];
-		i2c_read_byte((uint8_t*)state, PAGE_SIZE,rd_state_mem_addr);
-		rd_state_mem_addr += PAGE_SIZE;
-		wr_state_mem_addr = write_new_entry(state, PAGE_SIZE, wr_state_mem_addr);
+		i2c_read_byte((uint8_t*)state, PAGE_SIZE, rd);
+		rd += PAGE_SIZE;
+		wr = write_new_entry(state, PAGE_SIZE, wr);
 	}
 
-	uint8_t clear[ERASE_SIZE] = {0XFF};
-	int wr_mem = wr_state_mem_addr;
-	for (uint16_t addr = 0; addr <= EEPROM_LIMIT; addr += PAGE_SIZE)
-	{
-		i2c_write_byte(clear, ERASE_SIZE, wr_mem);
-		wr_mem += PAGE_SIZE;
+	// Erase ALL memory EXCEPT the saved region
+	uint8_t clear[PAGE_SIZE] = {0xFF};
+	for (int addr = wr; addr < EEPROM_LIMIT; addr += PAGE_SIZE) {
+		i2c_write_byte(clear, PAGE_SIZE, addr);
 	}
-	return wr_state_mem_addr ;
+	return wr; // next free memory location
 }
 
 void clear_all_memory (void)

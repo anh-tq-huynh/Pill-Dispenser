@@ -60,7 +60,7 @@ State 5: Finished Dispensing
  */
 
 #include "calibrate.h"
-
+extern bool lorawant_is_connected;
 typedef enum {
     stBoot,
     stWaitForCalibrationButton,
