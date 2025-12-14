@@ -10,9 +10,9 @@
 #include "pico/time.h"
 #include "state_machine.h"
 
-#define SDA_PIN 14
-#define SCL_PIN 15
-#define I2C_NR i2c1
+#define SDA_PIN 16
+#define SCL_PIN 17
+#define I2C_NR i2c0
 #define BAUDRATE 100000
 #define SLAVE_ADDR 0x50
 #define ERASE_SIZE 1
