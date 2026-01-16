@@ -1,12 +1,12 @@
 //
 // Created by baotr on 11/14/2025.
 //
-#include "../calibrate.h"
+#include "calibrate.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
-#include <ctype.h>
-#include <sys/unistd.h>
+#include "hardware/i2c.h"
+
 
 //global variable - be careful when implementing code together
 int current_step = 0;
@@ -26,7 +26,22 @@ const int sequences[SEQUENCES_AMOUNT][PIN_AMOUNT] = {
     {1,0,0,1}
 };
 
+void stepper_motor_init(void)
+{
+	gpio_init(A_PIN);
+	gpio_init(B_PIN);
+	gpio_init(C_PIN);
+	gpio_init(D_PIN);
+	gpio_set_dir(A_PIN, GPIO_OUT);
+	gpio_set_dir(B_PIN, GPIO_OUT);
+	gpio_set_dir(C_PIN, GPIO_OUT);
+	gpio_set_dir(D_PIN, GPIO_OUT);
 
+	// Initialize opto sensor
+	gpio_init(OPTO);
+	gpio_set_dir(OPTO, GPIO_IN);
+	gpio_pull_up(OPTO);
+}
 //moving the motor
 void set_coils(int step) {
     for (int i = 0; i < PIN_AMOUNT; i++) {
@@ -87,7 +102,7 @@ void calibration_process(void) {
         return;
     }
 
-    printf("Falling edge is detected.\n");
+    //printf("Falling edge is detected.\n");
 
     int counts[CALIB_TIMES];
 
@@ -122,7 +137,7 @@ void calibration_process(void) {
         }
 
         counts[i] = count;
-        printf("Falling edge is detected.\n");
+        //printf("Falling edge is detected.\n");
         printf("Round %d: %d steps.\n", i+1, count);
         i++;
         sleep_ms(SMALL_DEBOUNCE_TIME);
@@ -130,6 +145,10 @@ void calibration_process(void) {
 
     average_steps = ((counts[0] + counts[1] + counts[2]) / 3);
     printf("Average steps: %d\n", average_steps);
+	int adjusted_steps = average_steps/(SEQUENCES_AMOUNT*4);
+	for (int i = 0; i < adjusted_steps; i++) {
+		step(1);
+	}
     calibrated = true;
 }
 
@@ -147,4 +166,55 @@ void dispenser_reverse_process(void) {
     for (int i = 0; i < total_steps; i++) {
         step(-1);
     }
+}
+
+/*
+void eeprom_read_log(LogEntry *log)
+{
+    log->state = eeprom_read_byte(LOG_START);
+    log->position = eeprom_read_byte(LOG_START + 1);
+    log->position = eeprom_read_byte(LOG_START + 1);
+}
+*/
+
+
+void recalibration_process(pill_dispenser_sm *smi)
+{
+
+    bool edge_detected = false;
+    int step_count = 0;
+    do {
+        step(-1);
+        edge_detected = detect_falling();
+        sleep_ms(SMALL_DEBOUNCE_TIME);
+        step_count++;
+    } while (!edge_detected && step_count < MAX_STEPS);
+    if (edge_detected)
+    {
+        //printf("Falling edge is detected.\n");
+        printf("Now return to the position before power off.\n");
+        int turn_back_rounds;
+        if (smi -> log.pill_dispensed)
+        {
+            turn_back_rounds = smi -> log.position;
+        }
+        else
+        {
+            turn_back_rounds = smi -> log.position-1;
+        }
+    	int adjusted_steps = average_steps/(SEQUENCES_AMOUNT*4);
+    	for (int i = 0; i < adjusted_steps; i++) {
+    		step(-1);
+    	}
+        for (int i = 0; i < turn_back_rounds; i++)
+        {
+            dispenser_process();
+        }
+        printf("Finish recalibrating! Reboot the program\n");
+    }
+    else
+    {
+        printf("Error: Falling edge not detected within max steps.\n");
+    }
+
 }
