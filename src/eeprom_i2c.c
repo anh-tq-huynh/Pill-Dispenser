@@ -208,7 +208,6 @@ bool read_an_entry (uint8_t *array, int rd_mem_addr)
 int read_all_entries(uint8_t *array, int rd_mem_addr) //keep reading until invalid entry or full memory (rd_mem_addr == EEPROM_LIMIT)
 {
 	bool read_is_valid = true;
-	uint8_t temp_buffer[PAGE_SIZE];
 
 	while (read_is_valid && rd_mem_addr < EEPROM_LIMIT)
 	{
