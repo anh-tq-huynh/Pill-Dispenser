@@ -12,7 +12,8 @@ The dispenser consists of three main parts:
 - **Dispenser base:** Contains the stepper motor, piezoelectric sensor for detecting dispensed pills, and optical sensor for wheel calibration.
 - **Dispenser wheel:** Contains seven pill compartments and one calibration opening, which is detected by the optical sensor.
 
-<img width="606" height="603" alt="Pill dispenser hardware" src="https://github.com/user-attachments/assets/3c9ebd96-1146-4486-a28d-b75e1cd07b0c" />
+<img width="542" height="581" alt="image" src="https://github.com/user-attachments/assets/9b0532e8-efc1-46c4-a406-9ef0e474d888" />
+
 
 ## Technologies
 
